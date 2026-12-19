@@ -470,10 +470,23 @@
                                     <i data-lucide="map-pin" class="w-5 h-5 text-pink-500"></i>
                                     অবস্থান ও ছবি যুক্ত করুন
                                 </h3>
-                                <button type="button" onclick="detectGPSLocation()" class="text-xs font-bold text-black bg-yellow-400 hover:bg-yellow-300 px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition">
-                                    <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
-                                    GPS লোকেশন নিন
-                                </button>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button type="button" onclick="toggleAutoGPS()" id="autoGpsToggle" class="text-xs font-bold px-3 py-1.5 rounded-xl bg-black text-zinc-200 border border-pink-500/40 hover:border-yellow-400 flex items-center gap-1.5 transition">
+                                        <span id="autoGpsDot" class="w-2 h-2 rounded-full bg-zinc-400"></span>
+                                        <span id="autoGpsLabel">অটো লাইভ ট্র্যাকিং: বন্ধ</span>
+                                    </button>
+                                    <button type="button" onclick="detectGPSLocation()" class="text-xs font-bold text-black bg-yellow-400 hover:bg-yellow-300 px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition">
+                                        <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
+                                        GPS লোকেশন নিন
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="liveGpsStatusBar" class="hidden px-3 py-2 rounded-xl theme-sub flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                <span class="flex items-center gap-1.5 font-semibold text-pink-500">
+                                    <span class="w-2 h-2 rounded-full bg-pink-500 animate-pulse"></span>
+                                    <span id="liveGpsAccuracy">অ্যাকুরেসি: --</span>
+                                </span>
+                                <span id="liveGpsLastUpdate" class="theme-muted tabular-nums">সর্বশেষ GPS আপডেট: --:--</span>
                             </div>
 
                             <div>
@@ -844,7 +857,7 @@
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
                                 <label class="block text-xs font-semibold theme-muted mb-1.5">GitHub Repository (username/repo)</label>
-                                <input type="text" id="ghRepo" value="couple-sync/sathi-track-db" class="w-full px-3.5 py-2.5 rounded-xl theme-input text-sm">
+                                <input type="text" id="ghRepo" value="mdfaruk6420/sathi-tracker" class="w-full px-3.5 py-2.5 rounded-xl theme-input text-sm">
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold theme-muted mb-1.5">Branch</label>
@@ -880,6 +893,10 @@
 
                         <div class="flex flex-wrap items-center gap-3">
                             <button type="button" onclick="saveGithubSettings(true)" class="px-4 py-2 rounded-xl glow-btn-yellow text-xs font-bold transition">সেটিংস সংরক্ষণ করুন</button>
+                            <button type="button" onclick="pullFromGitHub()" id="pullGithubBtn" class="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5">
+                                <i data-lucide="cloud-download" class="w-4 h-4"></i>
+                                ডেটা রিলোড (GitHub থেকে আনুন)
+                            </button>
                             <button type="button" onclick="downloadJSON()" class="px-4 py-2 rounded-xl bg-black text-yellow-400 hover:bg-pink-600 hover:text-white text-xs font-bold transition inline-flex items-center gap-1.5">
                                 <i data-lucide="file-json" class="w-4 h-4"></i>
                                 ডেটাবেস JSON ডাউনলোড
@@ -963,7 +980,12 @@
         let recordingRole = null;
         let recTimerInterval = null;
         let recSeconds = 0;
-
+        let isSyncing = false;
+        let pendingSync = false;
+        let gpsWatchId = null;
+        let lastLiveLat = null;
+        let lastLiveLng = null;
+        let lastGpsSyncAt = 0;
         const defaultState = {
             consentEnabled: true,
             profiles: {
@@ -1040,7 +1062,7 @@
             ],
             lastEvent: null,
             github: {
-                repo: 'couple-sync/sathi-track-db',
+                repo: 'mdfaruk6420/sathi-tracker',
                 branch: 'main',
                 filePath: 'data/checkins.json',
                 token: '',
@@ -1658,6 +1680,7 @@
         function logout() {
             currentRole = null;
             if (timerInterval) clearInterval(timerInterval);
+            stopAutoGPS(true);
             stopRedAlarmSound();
             document.getElementById('dashboardWrapper').classList.add('hidden');
             document.getElementById('loginScreen').classList.remove('hidden');
@@ -1714,17 +1737,134 @@
                 return;
             }
             showToast('লোকেশন শনাক্ত করা হচ্ছে...', 'info');
-            navigator.geolocation.getCurrentPosition(
-                function(pos) {
-                    const lat = pos.coords.latitude.toFixed(4);
-                    const lng = pos.coords.longitude.toFixed(4);
-                    document.getElementById('coordsInput').value = lat + '° N, ' + lng + '° E';
-                    showToast('বর্তমান GPS লোকেশন যুক্ত হয়েছে!');
-                },
-                function() {
-                    showToast('লোকেশন অনুমতি পাওয়া যায়নি, ডিফল্ট স্থানাঙ্ক ব্যবহৃত হচ্ছে।', 'error');
+            try {
+                navigator.geolocation.getCurrentPosition(
+                    function(pos) {
+                        applyLiveGpsPosition(pos, true);
+                        showToast('বর্তমান GPS লোকেশন যুক্ত হয়েছে!');
+                    },
+                    function() {
+                        showToast('লোকেশন অনুমতি পাওয়া যায়নি, ডিফল্ট স্থানাঙ্ক ব্যবহৃত হচ্ছে।', 'error');
+                    },
+                    { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+                );
+            } catch (e) {
+                showToast('GPS লোকেশন নিতে সমস্যা হয়েছে।', 'error');
+            }
+        }
+
+        function calcDistanceMeters(lat1, lng1, lat2, lng2) {
+            if (lat1 === null || lng1 === null || lat2 === null || lng2 === null) return Infinity;
+            const R = 6371000;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLng = (lng2 - lng1) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180)
+                * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        function applyLiveGpsPosition(pos, forceSync) {
+            if (!pos || !pos.coords) return;
+            const lat = Number(pos.coords.latitude.toFixed(6));
+            const lng = Number(pos.coords.longitude.toFixed(6));
+            const acc = Math.round(pos.coords.accuracy || 0);
+            const coordsStr = lat.toFixed(4) + '° N, ' + lng.toFixed(4) + '° E';
+            const now = Date.now();
+
+            const coordsEl = document.getElementById('coordsInput');
+            if (coordsEl) coordsEl.value = coordsStr;
+
+            const statusBar = document.getElementById('liveGpsStatusBar');
+            const accEl = document.getElementById('liveGpsAccuracy');
+            const updEl = document.getElementById('liveGpsLastUpdate');
+            if (statusBar) statusBar.classList.remove('hidden');
+            if (accEl) accEl.textContent = 'অ্যাকুরেসি: ±' + acc + ' মিটার';
+            if (updEl) updEl.textContent = 'সর্বশেষ GPS আপডেট: ' + formatTime(now);
+
+            const movedMeters = calcDistanceMeters(lastLiveLat, lastLiveLng, lat, lng);
+            const elapsed = now - lastGpsSyncAt;
+            lastLiveLat = lat;
+            lastLiveLng = lng;
+
+            if (appState.activeSession) {
+                appState.activeSession.lat = lat;
+                appState.activeSession.lng = lng;
+                appState.activeSession.coords = coordsStr;
+                appState.activeSession.lastGpsUpdate = now;
+
+                const hMaps = document.getElementById('husbandMapsLink');
+                if (hMaps) hMaps.href = getMapsUrl(lat, lng, coordsStr);
+
+                if (forceSync || movedMeters >= 20 || elapsed >= 30000) {
+                    lastGpsSyncAt = now;
+                    saveState(true);
+                    renderHusbandUI();
+                    renderWifeUI();
                 }
-            );
+            }
+        }
+
+        function updateAutoGpsButtonUI(active) {
+            const btn = document.getElementById('autoGpsToggle');
+            const dot = document.getElementById('autoGpsDot');
+            const lbl = document.getElementById('autoGpsLabel');
+            if (!btn || !dot || !lbl) return;
+            if (active) {
+                btn.className = 'text-xs font-bold px-3 py-1.5 rounded-xl bg-pink-600 text-white border border-yellow-400 flex items-center gap-1.5 transition shadow-md shadow-pink-500/30';
+                dot.className = 'w-2 h-2 rounded-full bg-yellow-400 animate-pulse';
+                lbl.textContent = 'অটো লাইভ ট্র্যাকিং: চালু';
+            } else {
+                btn.className = 'text-xs font-bold px-3 py-1.5 rounded-xl bg-black text-zinc-200 border border-pink-500/40 hover:border-yellow-400 flex items-center gap-1.5 transition';
+                dot.className = 'w-2 h-2 rounded-full bg-zinc-400';
+                lbl.textContent = 'অটো লাইভ ট্র্যাকিং: বন্ধ';
+            }
+        }
+
+        function startAutoGPS() {
+            if (!navigator.geolocation) {
+                showToast('এই ব্রাউজারে অটো GPS সাপোর্ট নেই।', 'error');
+                return;
+            }
+            if (!appState.consentEnabled) {
+                showToast('প্রথমে লাইভ লোকেশন শেয়ারিং সম্মতি চালু করুন।', 'error');
+                return;
+            }
+            if (gpsWatchId !== null) return;
+            try {
+                gpsWatchId = navigator.geolocation.watchPosition(
+                    function(pos) {
+                        applyLiveGpsPosition(pos, false);
+                    },
+                    function() {
+                        showToast('অটো GPS সিগন্যাল পাওয়া যায়নি। লোকেশন অনুমতি চেক করুন।', 'error');
+                        stopAutoGPS(true);
+                    },
+                    { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+                );
+                updateAutoGpsButtonUI(true);
+                showToast('অটো লাইভ GPS ট্র্যাকিং চালু হয়েছে!');
+            } catch (e) {
+                gpsWatchId = null;
+                updateAutoGpsButtonUI(false);
+                showToast('অটো GPS চালু করতে সমস্যা হয়েছে।', 'error');
+            }
+        }
+
+        function stopAutoGPS(silent) {
+            if (gpsWatchId !== null) {
+                try {
+                    navigator.geolocation.clearWatch(gpsWatchId);
+                } catch (e) {}
+                gpsWatchId = null;
+            }
+            updateAutoGpsButtonUI(false);
+            if (!silent) showToast('অটো লাইভ GPS ট্র্যাকিং বন্ধ করা হয়েছে।', 'info');
+        }
+
+        function toggleAutoGPS() {
+            if (gpsWatchId !== null) stopAutoGPS(false);
+            else startAutoGPS();
         }
 
         function handleCheckInPhotoUpload(event) {
@@ -1752,6 +1892,7 @@
 
         function toggleConsent(checked) {
             appState.consentEnabled = Boolean(checked);
+            if (!appState.consentEnabled) stopAutoGPS(true);
             addActivityLog('consent', 'লোকেশন শেয়ারিং সম্মতি', checked ? 'চালু করা হয়েছে' : 'সাময়িকভাবে বন্ধ করা হয়েছে', currentRole || 'husband');
             saveState(true);
             showToast(checked ? 'লাইভ লোকেশন শেয়ারিং চালু হয়েছে' : 'লাইভ লোকেশন শেয়ারিং বন্ধ হয়েছে', 'info');
@@ -2273,10 +2414,10 @@
         }
 
         async function syncToGitHub(silent) {
-            const repo = appState.github.repo;
-            const branch = appState.github.branch || 'main';
-            const path = appState.github.filePath || 'data/checkins.json';
-            const token = appState.github.token;
+            const repo = (appState.github.repo || '').trim();
+            const branch = (appState.github.branch || 'main').trim();
+            const path = (appState.github.filePath || 'data/checkins.json').trim();
+            const token = (appState.github.token || '').trim();
             const nowStr = new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
 
             if (!token) {
@@ -2288,6 +2429,12 @@
                 return;
             }
 
+            if (isSyncing) {
+                pendingSync = true;
+                return;
+            }
+
+            isSyncing = true;
             const btn = document.getElementById('syncNowBtn');
             if (btn && !silent) {
                 btn.disabled = true;
@@ -2302,33 +2449,146 @@
                     'Accept': 'application/vnd.github.v3+json',
                     'Content-Type': 'application/json'
                 };
-                let sha = null;
-                const getRes = await fetch(apiUrl + '?ref=' + encodeURIComponent(branch), { headers: headers });
-                if (getRes.ok) {
-                    const existing = await getRes.json();
-                    sha = existing.sha;
-                }
                 const payloadStr = JSON.stringify(appState, null, 2);
                 const encoded = btoa(unescape(encodeURIComponent(payloadStr)));
-                const bodyObj = { message: 'Sathi Track auto-sync ' + new Date().toISOString(), content: encoded, branch: branch };
-                if (sha) bodyObj.sha = sha;
-                const putRes = await fetch(apiUrl, { method: 'PUT', headers: headers, body: JSON.stringify(bodyObj) });
-                if (putRes.ok) {
+
+                let success = false;
+                let lastStatus = 0;
+
+                for (let attempt = 0; attempt < 3; attempt++) {
+                    let sha = null;
+                    const getRes = await fetch(
+                        apiUrl + '?ref=' + encodeURIComponent(branch) + '&t=' + Date.now(),
+                        { headers: { 'Authorization': headers.Authorization, 'Accept': headers.Accept }, cache: 'no-store' }
+                    );
+
+                    if (getRes.ok) {
+                        const existing = await getRes.json();
+                        if (existing && existing.sha) sha = existing.sha;
+                    } else if (getRes.status === 401 || getRes.status === 403) {
+                        lastStatus = getRes.status;
+                        break;
+                    } else if (getRes.status !== 404) {
+                        lastStatus = getRes.status;
+                    }
+
+                    const bodyObj = {
+                        message: 'Sathi Track auto-sync ' + new Date().toISOString(),
+                        content: encoded,
+                        branch: branch
+                    };
+                    if (sha) bodyObj.sha = sha;
+
+                    const putRes = await fetch(apiUrl, {
+                        method: 'PUT',
+                        headers: headers,
+                        body: JSON.stringify(bodyObj)
+                    });
+
+                    lastStatus = putRes.status;
+                    if (putRes.ok) {
+                        success = true;
+                        break;
+                    }
+                    if (putRes.status === 409 && attempt < 2) {
+                        await new Promise(function(r) { setTimeout(r, 350); });
+                        continue;
+                    }
+                    break;
+                }
+
+                if (success) {
                     appState.github.lastSync = nowStr;
                     saveState(false);
                     const lbl = document.getElementById('lastSyncLabel');
                     if (lbl) lbl.textContent = 'সর্বশেষ GitHub সিঙ্ক: ' + nowStr;
                     addActivityLog('sync', 'GitHub সিঙ্ক সফল', repo + ' (' + branch + ')', currentRole || 'system');
                     if (!silent) showToast('GitHub (' + repo + ') এ সফলভাবে সেভ হয়েছে!');
-                } else {
-                    if (!silent) showToast('GitHub সিঙ্ক ব্যর্থ (' + putRes.status + ')', 'error');
+                } else if (!silent) {
+                    if (lastStatus === 401 || lastStatus === 403) {
+                        showToast('PAT টোকেন ভুল বা পারমিশন নেই (' + lastStatus + ')', 'error');
+                    } else if (lastStatus === 404) {
+                        showToast('রিপোজিটরি বা ফাইল পাওয়া যায়নি (404)', 'error');
+                    } else if (lastStatus === 409) {
+                        showToast('GitHub কনফ্লিক্ট (409)! আবার চেষ্টা করুন।', 'error');
+                    } else {
+                        showToast('GitHub সিঙ্ক ব্যর্থ (' + lastStatus + ')', 'error');
+                    }
                 }
             } catch (err) {
                 if (!silent) showToast('GitHub সিঙ্ক এরর! ইন্টারনেট বা টোকেন চেক করুন।', 'error');
             } finally {
+                isSyncing = false;
                 if (btn && !silent) {
                     btn.disabled = false;
                     btn.innerHTML = '<i data-lucide="refresh-cw" class="w-4 h-4"></i> এখনই সিঙ্ক করুন';
+                    safeRefreshIcons();
+                }
+                if (pendingSync) {
+                    pendingSync = false;
+                    setTimeout(function() { syncToGitHub(true); }, 300);
+                }
+            }
+        }
+
+        async function pullFromGitHub() {
+            const repo = (appState.github.repo || '').trim();
+            const branch = (appState.github.branch || 'main').trim();
+            const path = (appState.github.filePath || 'data/checkins.json').trim();
+            const token = (appState.github.token || '').trim();
+
+            if (!token) {
+                showToast('GitHub থেকে ডেটা আনতে PAT টোকেন দিন।', 'error');
+                return;
+            }
+
+            const btn = document.getElementById('pullGithubBtn');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> লোড হচ্ছে...';
+                safeRefreshIcons();
+            }
+
+            try {
+                const apiUrl = 'https://api.github.com/repos/' + repo + '/contents/' + path + '?ref=' + encodeURIComponent(branch) + '&t=' + Date.now();
+                const res = await fetch(apiUrl, {
+                    headers: {
+                        'Authorization': 'token ' + token,
+                        'Accept': 'application/vnd.github.v3+json'
+                    },
+                    cache: 'no-store'
+                });
+                if (!res.ok) {
+                    if (res.status === 404) showToast('GitHub-এ ফাইল পাওয়া যায়নি (404)', 'error');
+                    else if (res.status === 401 || res.status === 403) showToast('টোকেন ভুল বা পারমিশন নেই (' + res.status + ')', 'error');
+                    else showToast('GitHub থেকে লোড ব্যর্থ (' + res.status + ')', 'error');
+                    return;
+                }
+                const data = await res.json();
+                const decoded = decodeURIComponent(escape(atob((data.content || '').replace(/\n/g, ''))));
+                const remoteState = JSON.parse(decoded);
+                if (remoteState && typeof remoteState === 'object') {
+                    remoteState.github = Object.assign({}, appState.github, remoteState.github || {}, {
+                        repo: repo,
+                        branch: branch,
+                        filePath: path,
+                        token: token,
+                        lastSync: new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })
+                    });
+                    appState = remoteState;
+                    saveState(false);
+                    renderAll();
+                    if (currentTab === 'activity') renderActivityLogs();
+                    showToast('GitHub থেকে সর্বশেষ ডেটা লোড হয়েছে!');
+                } else {
+                    showToast('GitHub ডেটা ফরম্যাট সঠিক নয়।', 'error');
+                }
+            } catch (err) {
+                showToast('GitHub থেকে ডেটা আনতে এরর হয়েছে।', 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i data-lucide="cloud-download" class="w-4 h-4"></i> ডেটা রিলোড (GitHub থেকে আনুন)';
                     safeRefreshIcons();
                 }
             }
