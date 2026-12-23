@@ -1,2674 +1,417 @@
 <!DOCTYPE html>
 <html lang="bn">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>সাথী ট্র্যাক (Sathi Track) - লাইভ লোকেশন ও চেক-ইন শেয়ারিং</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Hind Siliguri -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['"Hind Siliguri"', 'sans-serif']
-                    }
-                }
-            }
-        };
-    </script>
-    <style>
-        /* Night Mode Variables (Default: Black / Pink / Yellow) */
-        :root {
-            --bg-main: #0a0a0c;
-            --bg-grad: radial-gradient(circle at top right, rgba(236, 72, 153, 0.16), transparent 42%),
-                       radial-gradient(circle at bottom left, rgba(250, 204, 21, 0.12), transparent 42%),
-                       #0a0a0c;
-            --card-bg: rgba(20, 20, 24, 0.92);
-            --card-border: rgba(236, 72, 153, 0.28);
-            --sub-bg: rgba(29, 29, 36, 0.9);
-            --chip-bg: #1c1c22;
-            --text-main: #fafafa;
-            --text-muted: #a1a1aa;
-            --nav-bg: rgba(10, 10, 12, 0.9);
-            --input-bg: #0f0f13;
-        }
-
-        /* Day Mode Override */
-        body.day-mode {
-            --bg-main: #fff5f8;
-            --bg-grad: radial-gradient(circle at top right, rgba(236, 72, 153, 0.14), transparent 45%),
-                       radial-gradient(circle at bottom left, rgba(250, 204, 21, 0.22), transparent 45%),
-                       #fff8fb;
-            --card-bg: rgba(255, 255, 255, 0.94);
-            --card-border: rgba(236, 72, 153, 0.28);
-            --sub-bg: #fdf2f8;
-            --chip-bg: #ffffff;
-            --text-main: #0a0a0c;
-            --text-muted: #52525b;
-            --nav-bg: rgba(255, 255, 255, 0.92);
-            --input-bg: #ffffff;
-        }
-
-        body {
-            font-family: 'Hind Siliguri', sans-serif;
-            background: var(--bg-grad);
-            background-color: var(--bg-main);
-            color: var(--text-main);
-            min-height: 100vh;
-            transition: background-color 0.25s ease, color 0.25s ease;
-        }
-
-        .theme-nav {
-            background: var(--nav-bg);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border-bottom: 1px solid var(--card-border);
-        }
-
-        .theme-card {
-            background: var(--card-bg);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid var(--card-border);
-        }
-
-        .theme-sub {
-            background: var(--sub-bg);
-            border: 1px solid rgba(250, 204, 21, 0.2);
-        }
-
-        .theme-chip {
-            background: var(--chip-bg);
-            border: 1px solid var(--card-border);
-            color: var(--text-main);
-        }
-
-        .theme-input {
-            background: var(--input-bg);
-            border: 1px solid var(--card-border);
-            color: var(--text-main);
-        }
-
-        .theme-input:focus {
-            border-color: #ec4899;
-            box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.2);
-            outline: none;
-        }
-
-        .theme-muted {
-            color: var(--text-muted);
-        }
-
-        .glow-btn-pink {
-            background: linear-gradient(135deg, #ec4899 0%, #db2777 100%);
-            color: #ffffff;
-            box-shadow: 0 6px 20px rgba(236, 72, 153, 0.32);
-        }
-
-        .glow-btn-pink:hover {
-            background: linear-gradient(135deg, #f472b6 0%, #ec4899 100%);
-        }
-
-        .glow-btn-yellow {
-            background: linear-gradient(135deg, #facc15 0%, #eab308 100%);
-            color: #0a0a0c;
-            box-shadow: 0 6px 18px rgba(250, 204, 21, 0.28);
-        }
-
-        /* Fingerprint Scanner Animation */
-        @keyframes scanLine {
-            0% { top: 10%; opacity: 0.25; }
-            50% { top: 85%; opacity: 1; }
-            100% { top: 10%; opacity: 0.25; }
-        }
-        .scan-line {
-            position: absolute;
-            left: 12%;
-            right: 12%;
-            height: 3px;
-            background: #facc15;
-            box-shadow: 0 0 12px 3px rgba(250, 204, 21, 0.9);
-            border-radius: 999px;
-            animation: scanLine 1.1s ease-in-out infinite;
-            display: none;
-        }
-        .scanning .scan-line {
-            display: block;
-        }
-        .scanning {
-            box-shadow: 0 0 0 6px rgba(236, 72, 153, 0.35), 0 0 28px rgba(250, 204, 21, 0.55);
-            transform: scale(0.95);
-        }
-
-        /* Live Pulse Ring */
-        @keyframes pulseRing {
-            0% { transform: scale(0.8); opacity: 0.85; }
-            100% { transform: scale(2.2); opacity: 0; }
-        }
-        .pulse-ring::before {
-            content: '';
-            position: absolute;
-            inset: 0;
-            border-radius: 9999px;
-            background-color: #ec4899;
-            animation: pulseRing 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
-        }
-
-        /* Voice Recording Pulse */
-        @keyframes recPulse {
-            0%, 100% { opacity: 1; transform: scale(1); }
-            50% { opacity: 0.45; transform: scale(1.12); }
-        }
-        .rec-pulse {
-            animation: recPulse 1s ease-in-out infinite;
-        }
-
-        /* Red Alarm Flash Animation */
-        @keyframes redAlarmFlash {
-            0%, 100% { background-color: rgba(153, 27, 27, 0.96); box-shadow: inset 0 0 80px rgba(239, 68, 68, 0.9); }
-            50% { background-color: rgba(10, 10, 12, 0.98); box-shadow: inset 0 0 40px rgba(239, 68, 68, 0.5); }
-        }
-        .red-alarm-bg {
-            animation: redAlarmFlash 0.85s ease-in-out infinite;
-        }
-
-        /* Over-Screen Floating Heads-Up Banner */
-        #overScreenBanner {
-            transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
-        }
-
-        /* Custom Scrollbar */
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: rgba(236, 72, 153, 0.45); border-radius: 999px; }
-        ::-webkit-scrollbar-thumb:hover { background: #ec4899; }
-
-        .no-select {
-            user-select: none;
-            -webkit-user-select: none;
-            -webkit-touch-callout: none;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>সাথী ট্র্যাক (Sathi Track)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Hind Siliguri -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Supabase JS SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      font-family: 'Hind Siliguri', sans-serif;
+      background: linear-gradient(135deg, #fdf2f8 0%, #fef9c3 50%, #f0fdfa 100%);
+      min-height: 100vh;
+    }
+    .glass {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.6);
+    }
+  </style>
 </head>
-<body class="antialiased selection:bg-pink-500 selection:text-white">
+<body class="text-slate-900 antialiased p-3 sm:p-6">
 
-    <!-- Toast Notification Container -->
-    <div id="toastContainer" class="fixed top-4 right-4 z-[60] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
-
-    <!-- Over-Screen Floating Heads-Up Banner -->
-    <div id="overScreenBanner" class="fixed top-3 left-1/2 -translate-x-1/2 -translate-y-44 opacity-0 pointer-events-none z-[9999] w-[94%] max-w-lg rounded-2xl p-3.5 sm:p-4 shadow-2xl border-2 border-yellow-400 bg-black/95 text-white backdrop-blur-md">
-        <div class="flex items-start gap-3">
-            <div id="overScreenIconWrap" class="w-10 h-10 rounded-xl bg-pink-500 text-white flex items-center justify-center shrink-0 shadow-lg">
-                <i id="overScreenIcon" data-lucide="bell-ring" class="w-5 h-5"></i>
-            </div>
-            <div class="flex-1 min-w-0">
-                <div class="flex items-center justify-between gap-2">
-                    <span id="overScreenTitle" class="text-sm font-extrabold text-yellow-400 truncate">নতুন নোটিফিকেশন</span>
-                    <span id="overScreenTime" class="text-[10px] text-zinc-300 shrink-0 tabular-nums">--:--</span>
-                </div>
-                <p id="overScreenBody" class="text-xs text-zinc-100 leading-relaxed mt-0.5 line-clamp-2"></p>
-                <div class="flex items-center gap-2 mt-2.5">
-                    <button type="button" id="overScreenActionBtn" onclick="handleOverScreenAction()" class="px-3 py-1 rounded-lg bg-pink-500 hover:bg-pink-600 text-white text-[11px] font-bold transition">দেখুন</button>
-                    <button type="button" onclick="hideOverScreenBanner()" class="px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-zinc-200 text-[11px] font-semibold transition">বন্ধ করুন</button>
-                </div>
-            </div>
+  <div class="max-w-md mx-auto space-y-4">
+    <!-- হেডার -->
+    <header class="glass rounded-2xl p-4 shadow-md flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-black text-yellow-400 flex items-center justify-center font-bold text-lg shadow">
+          ST
         </div>
-    </div>
+        <div>
+          <h1 class="font-bold text-lg leading-tight text-slate-900">সাথী ট্র্যাক</h1>
+          <p class="text-xs text-slate-600 flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            Supabase লাইভ কানেক্টেড
+          </p>
+        </div>
+      </div>
+      <input
+        id="userName"
+        type="text"
+        value="সাথী ১"
+        class="w-24 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-pink-400"
+        title="আপনার নাম"
+      />
+    </header>
 
-    <!-- Image Lightbox Modal -->
-    <div id="imageModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeImageModal()">
-        <div class="relative max-w-lg w-full theme-card rounded-3xl overflow-hidden shadow-2xl border border-pink-500/40" onclick="event.stopPropagation()">
-            <button type="button" onclick="closeImageModal()" class="absolute top-3 right-3 bg-black/75 hover:bg-pink-600 text-white p-2 rounded-full transition">
-                <i data-lucide="x" class="w-5 h-5"></i>
+    <!-- চেক-ইন / চেক-আউট কার্ড -->
+    <section class="glass rounded-2xl p-4 shadow-md space-y-3">
+      <h2 class="font-bold text-base flex items-center gap-2">
+        <i data-lucide="map-pin" class="w-5 h-5 text-pink-600"></i>
+        লোকেশন চেক-ইন
+      </h2>
+
+      <input
+        id="placeName"
+        type="text"
+        placeholder="কোথায় আছেন? (যেমন: টিউশন, ব্যাংক, বাসা)"
+        class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+      />
+
+      <div class="flex gap-2">
+        <select
+          id="category"
+          class="flex-1 px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+        >
+          <option value="tuition">টিউশন</option>
+          <option value="bank">ব্যাংক</option>
+          <option value="family">পরিবার</option>
+          <option value="other">অন্যান্য</option>
+        </select>
+
+        <button
+          onclick="doCheckIn()"
+          class="flex-1 bg-black hover:bg-slate-800 text-yellow-400 font-semibold text-sm py-2 px-4 rounded-xl flex items-center justify-center gap-1.5 shadow transition"
+        >
+          <i data-lucide="fingerprint" class="w-4 h-4"></i>
+          চেক-ইন করুন
+        </button>
+      </div>
+
+      <div id="checkinStatus" class="text-xs text-slate-600"></div>
+
+      <!-- সাম্প্রতিক চেক-ইন লিস্ট -->
+      <div class="pt-2 border-t border-slate-200">
+        <h3 class="text-xs font-bold text-slate-500 mb-2">সাম্প্রতিক চেক-ইন</h3>
+        <div id="checkinList" class="space-y-2 max-h-48 overflow-y-auto pr-1">
+          <p class="text-xs text-slate-400">লোড হচ্ছে...</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- চ্যাট, ছবি ও ভয়েস মেসেজ কার্ড -->
+    <section class="glass rounded-2xl p-4 shadow-md space-y-3">
+      <h2 class="font-bold text-base flex items-center gap-2">
+        <i data-lucide="message-circle" class="w-5 h-5 text-teal-600"></i>
+        লাইভ চ্যাট (ছবি ও ভয়েসসহ)
+      </h2>
+
+      <!-- মেসেজ দেখানোর বক্স -->
+      <div id="chatBox" class="space-y-2 max-h-64 overflow-y-auto p-2 bg-white/70 rounded-xl border border-slate-200">
+        <p class="text-xs text-slate-400">মেসেজ লোড হচ্ছে...</p>
+      </div>
+
+      <!-- আপলোড স্ট্যাটাস -->
+      <div id="uploadStatus" class="text-xs font-medium text-teal-700 min-h-[16px]"></div>
+
+      <!-- মেসেজ ইনপুট ও বাটন -->
+      <div class="flex items-center gap-2">
+        <!-- ছবি আপলোড -->
+        <input type="file" id="imageInput" accept="image/*" class="hidden" onchange="handleImageUpload(event)" />
+        <button
+          onclick="document.getElementById('imageInput').click()"
+          class="p-2.5 bg-pink-100 text-pink-700 rounded-xl hover:bg-pink-200 transition"
+          title="ছবি পাঠান"
+        >
+          <i data-lucide="image" class="w-5 h-5"></i>
+        </button>
+
+        <!-- ভয়েস রেকর্ড -->
+        <button
+          id="voiceBtn"
+          onclick="toggleVoiceRecording()"
+          class="p-2.5 bg-yellow-100 text-yellow-800 rounded-xl hover:bg-yellow-200 transition"
+          title="ভয়েস মেসেজ রেকর্ড করুন"
+        >
+          <i data-lucide="mic" class="w-5 h-5"></i>
+        </button>
+
+        <!-- টেক্সট মেসেজ -->
+        <input
+          id="msgInput"
+          type="text"
+          placeholder="মেসেজ লিখুন..."
+          class="flex-1 px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+          onkeydown="if(event.key==='Enter') sendTextMessage()"
+        />
+
+        <!-- সেন্ড বাটন -->
+        <button
+          onclick="sendTextMessage()"
+          class="p-2.5 bg-teal-600 text-white rounded-xl hover:bg-teal-700 transition"
+          title="পাঠান"
+        >
+          <i data-lucide="send" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- সব জাভাস্ক্রিপ্ট ও Supabase কানেকশন -->
+  <script>
+    lucide.createIcons();
+
+    // আপনার Supabase কানেকশন সেট করা আছে
+    const SUPABASE_URL = 'https://fskycnjzknszmsejswfh.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_22Kc4z0isHnOxKxpavemBg_h89F41gO';
+    const BUCKET_NAME = 'Sathi-Tracker-Media';
+
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    function getUserName() {
+      return document.getElementById('userName').value.trim() || 'সাথী';
+    }
+
+    // --- ১. চেক-ইন করা (GPS লোকেশনসহ) ---
+    async function doCheckIn() {
+      const placeName = document.getElementById('placeName').value.trim();
+      const category = document.getElementById('category').value;
+      const statusEl = document.getElementById('checkinStatus');
+
+      if (!placeName) {
+        statusEl.textContent = 'দয়া করে জায়গার নাম লিখুন!';
+        return;
+      }
+
+      statusEl.textContent = 'লোকেশন নেওয়া হচ্ছে...';
+
+      const saveToDB = async (lat = null, lng = null) => {
+        const mapsLink = (lat && lng) ? `https://maps.google.com/?q=${lat},${lng}` : '';
+        const { error } = await db.from('checkins').insert([{
+          user_id: getUserName(),
+          user_name: getUserName(),
+          place_name: placeName,
+          category: category,
+          lat: lat,
+          lng: lng,
+          maps_link: mapsLink,
+          status: 'checked_in'
+        }]);
+
+        if (error) {
+          statusEl.textContent = 'চেক-ইন ব্যর্থ: ' + error.message;
+        } else {
+          statusEl.textContent = 'সফলভাবে চেক-ইন হয়েছে!';
+          document.getElementById('placeName').value = '';
+          loadCheckins();
+          setTimeout(() => statusEl.textContent = '', 3000);
+        }
+      };
+
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => saveToDB(pos.coords.latitude, pos.coords.longitude),
+          () => saveToDB(null, null),
+          { timeout: 6000 }
+        );
+      } else {
+        saveToDB(null, null);
+      }
+    }
+
+    // --- ২. চেক-আউট করা ---
+    async function doCheckout(id) {
+      const { error } = await db
+        .from('checkins')
+        .update({ status: 'checked_out', checked_out_at: new Date().toISOString() })
+        .eq('id', id);
+
+      if (!error) loadCheckins();
+    }
+
+    // --- ৩. চেক-ইন তালিকা লোড করা ---
+    async function loadCheckins() {
+      const { data, error } = await db
+        .from('checkins')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(10);
+
+      const listEl = document.getElementById('checkinList');
+      if (error) {
+        listEl.innerHTML = `<p class="text-xs text-rose-500">ডেটা লোড হয়নি: ${error.message}</p>`;
+        return;
+      }
+      if (!data || data.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-slate-400">এখনো কোনো চেক-ইন নেই।</p>`;
+        return;
+      }
+
+      listEl.innerHTML = data.map(item => `
+        <div class="p-2.5 bg-white rounded-xl border border-slate-200 flex items-center justify-between gap-2 text-xs">
+          <div>
+            <div class="font-bold text-slate-800">${item.user_name || item.user_id} — ${item.place_name}</div>
+            <div class="text-slate-500">
+              ${item.status === 'checked_in' ? '🟢 অবস্থান করছেন' : '⚪ চেক-আউট হয়েছে'}
+              ${item.maps_link ? ` • <a href="${item.maps_link}" target="_blank" class="text-teal-600 underline">ম্যাপ দেখুন</a>` : ''}
+            </div>
+          </div>
+          ${item.status === 'checked_in' ? `
+            <button onclick="doCheckout(${item.id})" class="px-2.5 py-1 bg-rose-100 text-rose-700 font-semibold rounded-lg hover:bg-rose-200">
+              চেক-আউট
             </button>
-            <img id="modalImage" src="" alt="চেক-ইন ছবি" class="w-full max-h-[70vh] object-cover">
-            <div id="modalCaption" class="p-4 text-sm font-semibold"></div>
+          ` : ''}
         </div>
-    </div>
-
-    <!-- Wife Popup Notification Modal -->
-    <div id="wifePopupModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeWifePopup()">
-        <div class="relative max-w-sm w-full theme-card rounded-[2rem] p-6 shadow-2xl border-2 border-yellow-400 text-center space-y-4" onclick="event.stopPropagation()">
-            <button type="button" onclick="closeWifePopup()" class="absolute top-3 right-3 p-1.5 rounded-full bg-black text-yellow-400 hover:bg-pink-600 hover:text-white transition">
-                <i data-lucide="x" class="w-4 h-4"></i>
-            </button>
-            <div class="w-16 h-16 mx-auto rounded-2xl bg-pink-500 text-white flex items-center justify-center shadow-lg shadow-pink-500/40">
-                <i data-lucide="bell-ring" class="w-8 h-8"></i>
-            </div>
-            <div>
-                <span id="wifePopupBadge" class="inline-block text-[11px] font-bold px-3 py-1 rounded-full bg-yellow-400 text-black mb-2">নতুন চেক-ইন</span>
-                <h3 id="wifePopupTitle" class="text-xl font-bold">স্বামী নতুন স্থানে চেক-ইন করেছেন</h3>
-                <p id="wifePopupDetail" class="text-sm theme-muted mt-1"></p>
-            </div>
-            <div class="grid grid-cols-2 gap-2 text-xs">
-                <div class="p-2.5 rounded-xl theme-sub">
-                    <div class="theme-muted text-[10px]">সময়</div>
-                    <div id="wifePopupTime" class="font-bold mt-0.5">--:--</div>
-                </div>
-                <div class="p-2.5 rounded-xl theme-sub">
-                    <div class="theme-muted text-[10px]">পদ্ধতি</div>
-                    <div id="wifePopupMethod" class="font-bold mt-0.5">--</div>
-                </div>
-            </div>
-            <button type="button" onclick="closeWifePopup()" class="w-full py-2.5 rounded-xl glow-btn-pink font-bold text-sm transition">ঠিক আছে, দেখেছি</button>
-        </div>
-    </div>
-
-    <!-- High-Priority Full-Screen Red Alarm Modal -->
-    <div id="redAlarmModal" class="fixed inset-0 z-[70] hidden red-alarm-bg backdrop-blur-md flex items-center justify-center p-6 text-white">
-        <div class="max-w-md w-full text-center space-y-6 p-8 rounded-[2.5rem] bg-black/85 border-4 border-red-500 shadow-2xl shadow-red-600/50">
-            <div class="w-24 h-24 mx-auto rounded-full bg-red-600 text-white flex items-center justify-center shadow-lg shadow-red-500/60 rec-pulse border-4 border-yellow-400">
-                <i data-lucide="siren" class="w-12 h-12"></i>
-            </div>
-            <div class="space-y-2">
-                <span class="inline-block px-4 py-1 rounded-full bg-red-600 text-yellow-300 text-xs font-extrabold uppercase tracking-wider">জরুরি রেড অ্যালার্ম!</span>
-                <h2 id="redAlarmTitle" class="text-2xl sm:text-3xl font-extrabold text-white">সতর্কতা!</h2>
-                <p id="redAlarmMessage" class="text-base sm:text-lg font-semibold text-yellow-300 leading-relaxed"></p>
-                <p id="redAlarmMeta" class="text-xs text-zinc-300 pt-1"></p>
-            </div>
-            <button type="button" onclick="dismissRedAlarm()" class="w-full py-4 px-6 rounded-2xl bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-base shadow-xl transition flex items-center justify-center gap-2">
-                <i data-lucide="bell-off" class="w-5 h-5"></i>
-                অ্যালার্ম বন্ধ করুন (Dismiss)
-            </button>
-        </div>
-    </div>
-
-    <!-- Hidden Global Profile Photo File Inputs -->
-    <input type="file" id="husbandProfileInput" accept="image/*" class="hidden" onchange="handleProfilePhotoUpload(event, 'husband')">
-    <input type="file" id="wifeProfileInput" accept="image/*" class="hidden" onchange="handleProfilePhotoUpload(event, 'wife')">
-
-    <!-- Main App Shell -->
-    <div id="app" class="min-h-screen flex flex-col">
-
-        <!-- ================= LOGIN SCREEN ================= -->
-        <div id="loginScreen" class="flex-1 flex items-center justify-center p-4 sm:p-6">
-            <div class="w-full max-w-md theme-card rounded-[2rem] shadow-2xl shadow-pink-500/10 p-6 sm:p-8 relative overflow-hidden">
-                <!-- Day/Night/Auto toggle -->
-                <button type="button" onclick="cycleThemeMode()" title="থিম পরিবর্তন" class="absolute top-4 right-4 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-black text-yellow-400 border border-yellow-400/40 hover:border-pink-500 transition flex items-center gap-1">
-                    <i data-lucide="sun-moon" class="w-3.5 h-3.5"></i>
-                    <span id="loginThemeLabel">অটো</span>
-                </button>
-
-                <!-- Logo & Header -->
-                <div class="text-center mb-7">
-                    <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-pink-500 via-rose-500 to-yellow-400 text-black shadow-lg shadow-pink-500/30 mb-4">
-                        <i data-lucide="map-pin-check-inside" class="w-8 h-8"></i>
-                    </div>
-                    <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">সাথী <span class="text-pink-500">ট্র্যাক</span></h1>
-                    <p class="theme-muted text-sm mt-1">পারস্পরিক সম্মতিভিত্তিক লাইভ লোকেশন ও চেক-ইন শেয়ারিং</p>
-                </div>
-
-                <!-- Role Selection Cards -->
-                <div id="roleSelectBox" class="space-y-4">
-                    <button type="button" onclick="selectRoleForLogin('husband')" class="w-full group text-left p-4 rounded-2xl theme-sub hover:border-pink-500 hover:shadow-lg hover:shadow-pink-500/15 transition-all duration-200 flex items-center gap-4">
-                        <img id="loginHusbandAvatar" src="https://placehold.co/120x120/ec4899/ffffff?text=%E0%A6%B8%E0%A7%8D%E0%A6%AC%E0%A6%BE" alt="স্বামী" class="w-12 h-12 rounded-full object-cover ring-2 ring-pink-500 shadow-md shrink-0">
-                        <div class="flex-1 min-w-0">
-                            <h2 class="font-bold text-lg">স্বামী (চেক-ইন প্রোফাইল)</h2>
-                            <p class="text-xs theme-muted">চেক-ইন/আউট, ছবি, GPS ও মেসেজ শেয়ার করুন</p>
-                        </div>
-                        <i data-lucide="chevron-right" class="w-5 h-5 text-yellow-400 group-hover:translate-x-1 transition shrink-0"></i>
-                    </button>
-
-                    <button type="button" onclick="selectRoleForLogin('wife')" class="w-full group text-left p-4 rounded-2xl theme-sub hover:border-yellow-400 hover:shadow-lg hover:shadow-yellow-400/15 transition-all duration-200 flex items-center gap-4">
-                        <img id="loginWifeAvatar" src="https://placehold.co/120x120/facc15/0a0a0c?text=%E0%A6%B8%E0%A7%8D%E0%A6%A4%E0%A7%8D%E0%A6%B0%E0%A7%80" alt="স্ত্রী" class="w-12 h-12 rounded-full object-cover ring-2 ring-yellow-400 shadow-md shrink-0">
-                        <div class="flex-1 min-w-0">
-                            <h2 class="font-bold text-lg">স্ত্রী (লাইভ মনিটর)</h2>
-                            <p class="text-xs theme-muted">লাইভ অবস্থান, রিপোর্ট, মেসেজ ও অ্যালার্ম দেখুন</p>
-                        </div>
-                        <i data-lucide="chevron-right" class="w-5 h-5 text-pink-500 group-hover:translate-x-1 transition shrink-0"></i>
-                    </button>
-                </div>
-
-                <!-- Inline Login Form -->
-                <form id="loginFormBox" onsubmit="handleLoginSubmit(event)" class="hidden space-y-4">
-                    <div class="flex items-center justify-between pb-2 border-b border-pink-500/20">
-                        <div class="flex items-center gap-2">
-                            <span id="loginRolePill" class="text-xs font-bold px-3 py-1 rounded-full bg-pink-500 text-white">স্বামী</span>
-                            <span class="text-sm font-semibold">পোর্টাল লগইন</span>
-                        </div>
-                        <button type="button" onclick="cancelRoleLogin()" class="text-xs font-semibold text-yellow-500 hover:underline">ফিরে যান</button>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold theme-muted mb-1">ইউজারনেম</label>
-                        <input type="text" id="loginUsername" required class="w-full px-3.5 py-2.5 rounded-xl theme-input text-sm" placeholder="husband বা wife">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold theme-muted mb-1">পাসওয়ার্ড</label>
-                        <input type="password" id="loginPassword" required class="w-full px-3.5 py-2.5 rounded-xl theme-input text-sm" placeholder="1234">
-                    </div>
-                    <p id="loginError" class="hidden text-xs font-semibold text-red-500">ভুল ইউজারনেম বা পাসওয়ার্ড!</p>
-                    <button type="submit" class="w-full py-3 rounded-xl glow-btn-pink font-bold text-sm transition flex items-center justify-center gap-2">
-                        <i data-lucide="log-in" class="w-4 h-4"></i>
-                        লগইন করুন
-                    </button>
-                    <div class="text-[11px] theme-muted text-center">
-                        ডিফল্ট: স্বামী (<code class="text-pink-500 font-bold">husband / 1234</code>) • স্ত্রী (<code class="text-yellow-500 font-bold">wife / 1234</code>)
-                    </div>
-                </form>
-
-                <!-- Consent Note -->
-                <div class="mt-6 p-3.5 rounded-2xl theme-sub flex items-start gap-2.5">
-                    <i data-lucide="shield-check" class="w-5 h-5 text-pink-500 shrink-0 mt-0.5"></i>
-                    <p class="text-xs theme-muted leading-relaxed">
-                        এই অ্যাপটি উভয়ের পূর্ণ সম্মতিতে ব্যবহারের জন্য তৈরি। ডেটা আপনার ব্রাউজারে সংরক্ষিত থাকে এবং চাইলে GitHub রিপোজিটরিতে অটো-সিঙ্ক করা যাবে।
-                    </p>
-                </div>
-            </div>
-        </div>
-
-        <!-- ================= MAIN DASHBOARD WRAPPER ================= -->
-        <div id="dashboardWrapper" class="hidden flex-1 flex flex-col">
-            <!-- Top Sticky Navbar -->
-            <header class="sticky top-0 z-30 theme-nav">
-                <div class="max-w-6xl mx-auto px-3 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex items-center gap-2.5">
-                        <img id="navUserAvatar" src="https://placehold.co/80x80/ec4899/ffffff?text=%E0%A6%B8%E0%A7%8D%E0%A6%AC%E0%A6%BE" alt="প্রোফাইল" class="w-9 h-9 rounded-full object-cover ring-2 ring-pink-500 shadow shrink-0">
-                        <div>
-                            <div class="flex items-center gap-2">
-                                <span class="font-bold text-base leading-none">সাথী <span class="text-pink-500">ট্র্যাক</span></span>
-                                <span id="roleBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-pink-500 text-white">স্বামী</span>
-                            </div>
-                            <span id="navSyncStatus" class="text-[11px] theme-muted flex items-center gap-1 mt-0.5">
-                                <span class="w-1.5 h-1.5 rounded-full bg-yellow-400 inline-block"></span>
-                                অটো-সিঙ্ক চালু
-                            </span>
-                        </div>
-                    </div>
-
-                    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                        <button type="button" onclick="requestNotificationPermission()" id="navPushBtn" title="ফোন নোটিফিকেশন অনুমতি" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-black text-yellow-400 border border-yellow-400/50 hover:border-pink-500 hover:text-pink-400 transition flex items-center gap-1">
-                            <i id="navPushIcon" data-lucide="bell-plus" class="w-3.5 h-3.5"></i>
-                            <span class="hidden md:inline" id="navPushLabel">অনুমতি প্রয়োজন</span>
-                        </button>
-                        <button type="button" onclick="toggleSoundEnabled()" id="navSoundBtn" title="নোটিফিকেশন ও অ্যালার্ম সাউন্ড" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-black text-pink-400 border border-pink-500/40 hover:border-yellow-400 hover:text-yellow-400 transition flex items-center gap-1">
-                            <i id="navSoundIcon" data-lucide="volume-2" class="w-3.5 h-3.5"></i>
-                            <span class="hidden md:inline" id="navSoundLabel">সাউন্ড</span>
-                        </button>
-                        <button type="button" onclick="cycleThemeMode()" id="navThemeBtn" title="দিন/রাত থিম পরিবর্তন" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-black text-yellow-400 border border-yellow-400/40 hover:border-pink-500 hover:text-pink-400 transition flex items-center gap-1.5">
-                            <i id="navThemeIcon" data-lucide="sun-moon" class="w-3.5 h-3.5"></i>
-                            <span id="navThemeLabel">অটো</span>
-                        </button>
-                        <button type="button" onclick="switchTab('main')" id="tabMainBtn" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold glow-btn-pink transition flex items-center gap-1.5">
-                            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
-                            <span class="hidden sm:inline">ড্যাশবোর্ড</span>
-                        </button>
-                        <button type="button" onclick="switchTab('activity')" id="tabActivityBtn" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold theme-chip hover:border-pink-500 transition flex items-center gap-1.5">
-                            <i data-lucide="activity" class="w-4 h-4"></i>
-                            <span class="hidden sm:inline">অ্যাক্টিভিটি লগ</span>
-                        </button>
-                        <button type="button" onclick="switchTab('github')" id="tabGithubBtn" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold theme-chip hover:border-pink-500 transition flex items-center gap-1.5">
-                            <i data-lucide="github" class="w-4 h-4"></i>
-                            <span class="hidden sm:inline">GitHub সিঙ্ক</span>
-                        </button>
-                        <button type="button" onclick="logout()" title="অ্যাকাউন্ট পরিবর্তন" class="p-2 rounded-xl theme-chip hover:border-pink-500 hover:text-pink-500 transition">
-                            <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
-                        </button>
-                    </div>
-                </div>
-            </header>
-
-            <!-- Main Content -->
-            <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 space-y-6">
-
-                <!-- ========== HUSBAND VIEW ========== -->
-                <div id="husbandView" class="hidden space-y-6">
-                    <!-- Hero Card -->
-                    <div class="rounded-[2rem] p-6 text-white shadow-xl shadow-pink-500/15 relative overflow-hidden border border-yellow-400/35" style="background: linear-gradient(135deg, #0a0a0c 0%, #831843 58%, #ec4899 100%);">
-                        <div class="absolute -right-10 -top-10 w-48 h-48 bg-yellow-400/20 rounded-full blur-2xl"></div>
-                        <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                            <div class="flex items-start gap-4">
-                                <div class="relative shrink-0">
-                                    <img id="husbandHeroAvatar" src="https://placehold.co/160x160/ec4899/ffffff?text=%E0%A6%B8%E0%A7%8D%E0%A6%AC%E0%A6%BE" alt="স্বামীর ছবি" onclick="triggerProfilePhotoInput('husband')" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover ring-4 ring-yellow-400 shadow-lg cursor-pointer hover:opacity-90 transition">
-                                    <button type="button" onclick="triggerProfilePhotoInput('husband')" title="ছবি পরিবর্তন করুন" class="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-yellow-400 hover:bg-yellow-300 text-black flex items-center justify-center shadow-md border-2 border-black transition">
-                                        <i data-lucide="camera" class="w-3.5 h-3.5"></i>
-                                    </button>
-                                </div>
-                                <div>
-                                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/45 border border-yellow-400/40 text-xs font-semibold mb-3">
-                                        <span id="husbandStatusDot" class="w-2.5 h-2.5 rounded-full bg-yellow-400"></span>
-                                        <span id="husbandStatusText">চেক-আউট অবস্থায় আছেন</span>
-                                    </div>
-                                    <h2 id="husbandActiveLocationTitle" class="text-2xl sm:text-3xl font-bold">নতুন স্থানে চেক-ইন করুন</h2>
-                                    <p id="husbandActiveSubtext" class="text-pink-100 text-sm mt-1">নিচ থেকে স্থান ও ছবি নির্বাচন করে চেক-ইন সম্পন্ন করুন।</p>
-                                    <a id="husbandMapsLink" href="https://www.google.com/maps/search/?api=1&query=23.7330,90.4172" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black text-xs font-bold transition">
-                                        <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
-                                        Google Maps এ দেখুন
-                                    </a>
-                                </div>
-                            </div>
-                            <div class="bg-black/45 backdrop-blur border border-yellow-400/35 rounded-2xl p-4 min-w-[170px] text-center sm:text-right">
-                                <div class="text-[11px] uppercase tracking-wider text-yellow-300 font-bold">বর্তমান অবস্থানকাল</div>
-                                <div id="husbandTimer" class="text-2xl sm:text-3xl font-bold tabular-nums mt-0.5 text-white">00:00:00</div>
-                            </div>
-                        </div>
-
-                        <div class="mt-5 pt-4 border-t border-white/15 flex items-center justify-between gap-3">
-                            <div class="flex items-center gap-2 text-xs sm:text-sm text-pink-50">
-                                <i data-lucide="shield-check" class="w-4 h-4 text-yellow-300"></i>
-                                <span>লাইভ লোকেশন শেয়ারিং চালু আছে (সম্মতিভিত্তিক)</span>
-                            </div>
-                            <label class="relative inline-flex items-center cursor-pointer">
-                                <input type="checkbox" id="consentToggle" class="sr-only peer" checked onchange="toggleConsent(this.checked)">
-                                <div class="w-11 h-6 bg-black/50 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-yellow-400"></div>
-                            </label>
-                        </div>
-                    </div>
-
-                    <!-- Check-in Controls Grid -->
-                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                        <!-- Left: Location & Check-In Photo -->
-                        <div class="lg:col-span-7 theme-card rounded-3xl p-5 sm:p-6 shadow-sm space-y-5">
-                            <div class="flex items-center justify-between flex-wrap gap-2">
-                                <h3 class="font-bold text-lg flex items-center gap-2">
-                                    <i data-lucide="map-pin" class="w-5 h-5 text-pink-500"></i>
-                                    অবস্থান ও ছবি যুক্ত করুন
-                                </h3>
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <button type="button" onclick="toggleAutoGPS()" id="autoGpsToggle" class="text-xs font-bold px-3 py-1.5 rounded-xl bg-black text-zinc-200 border border-pink-500/40 hover:border-yellow-400 flex items-center gap-1.5 transition">
-                                        <span id="autoGpsDot" class="w-2 h-2 rounded-full bg-zinc-400"></span>
-                                        <span id="autoGpsLabel">অটো লাইভ ট্র্যাকিং: বন্ধ</span>
-                                    </button>
-                                    <button type="button" onclick="detectGPSLocation()" class="text-xs font-bold text-black bg-yellow-400 hover:bg-yellow-300 px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition">
-                                        <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
-                                        GPS লোকেশন নিন
-                                    </button>
-                                </div>
-                            </div>
-                            <div id="liveGpsStatusBar" class="hidden px-3 py-2 rounded-xl theme-sub flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                                <span class="flex items-center gap-1.5 font-semibold text-pink-500">
-                                    <span class="w-2 h-2 rounded-full bg-pink-500 animate-pulse"></span>
-                                    <span id="liveGpsAccuracy">অ্যাকুরেসি: --</span>
-                                </span>
-                                <span id="liveGpsLastUpdate" class="theme-muted tabular-nums">সর্বশেষ GPS আপডেট: --:--</span>
-                            </div>
-
-                            <div>
-                                <label class="block text-xs font-semibold theme-muted mb-2">দ্রুত স্থান নির্বাচন করুন</label>
-                                <div class="flex flex-wrap gap-2">
-                                    <button type="button" onclick="setPlace('অফিস')" class="place-chip px-3 py-1.5 rounded-xl text-xs font-semibold theme-chip hover:border-pink-500 hover:text-pink-500 transition">🏢 অফিস</button>
-                                    <button type="button" onclick="setPlace('বাসা')" class="place-chip px-3 py-1.5 rounded-xl text-xs font-semibold theme-chip hover:border-pink-500 hover:text-pink-500 transition">🏠 বাসা</button>
-                                    <button type="button" onclick="setPlace('বাজার')" class="place-chip px-3 py-1.5 rounded-xl text-xs font-semibold theme-chip hover:border-pink-500 hover:text-pink-500 transition">🛒 বাজার</button>
-                                    <button type="button" onclick="setPlace('জিম')" class="place-chip px-3 py-1.5 rounded-xl text-xs font-semibold theme-chip hover:border-pink-500 hover:text-pink-500 transition">🏋️ জিম</button>
-                                    <button type="button" onclick="setPlace('রেস্টুরেন্ট')" class="place-chip px-3 py-1.5 rounded-xl text-xs font-semibold theme-chip hover:border-pink-500 hover:text-pink-500 transition">🍽️ রেস্টুরেন্ট</button>
-                                    <button type="button" onclick="setPlace('বন্ধুর বাসা')" class="place-chip px-3 py-1.5 rounded-xl text-xs font-semibold theme-chip hover:border-pink-500 hover:text-pink-500 transition">☕ বন্ধুর বাসা</button>
-                                    <button type="button" onclick="setPlace('টিউশন')" class="place-chip px-3 py-1.5 rounded-xl text-xs font-semibold theme-chip hover:border-pink-500 hover:text-pink-500 transition">📚 টিউশন</button>
-                                    <button type="button" onclick="setPlace('ব্যাংক')" class="place-chip px-3 py-1.5 rounded-xl text-xs font-semibold theme-chip hover:border-yellow-400 hover:text-yellow-500 transition">🏦 ব্যাংক</button>
-                                </div>
-                            </div>
-
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div>
-                                    <label class="block text-xs font-semibold theme-muted mb-1">স্থানের নাম</label>
-                                    <input type="text" id="placeInput" placeholder="যেমন: মতিঝিল অফিস" value="অফিস" class="w-full px-3.5 py-2.5 rounded-xl theme-input text-sm">
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-semibold theme-muted mb-1">স্থানাঙ্ক (Coordinates)</label>
-                                    <input type="text" id="coordsInput" value="23.7330° N, 90.4172° E" class="w-full px-3.5 py-2.5 rounded-xl theme-sub text-sm outline-none" readonly>
-                                </div>
-                            </div>
-
-                            <!-- Check-In Photo Upload / Clear -->
-                            <div>
-                                <label class="block text-xs font-semibold theme-muted mb-2">চেক-ইন ছবি (ঐচ্ছিক)</label>
-                                <div class="flex flex-col sm:flex-row items-center gap-4 p-3 rounded-2xl theme-sub border-dashed border border-pink-500/35">
-                                    <div class="w-20 h-20 rounded-xl bg-black/40 overflow-hidden shrink-0 flex items-center justify-center border border-pink-500/30">
-                                        <img id="photoPreview" src="" class="w-full h-full object-cover hidden" alt="প্রিভিউ">
-                                        <i id="photoPlaceholderIcon" data-lucide="camera" class="w-6 h-6 text-pink-400"></i>
-                                    </div>
-                                    <div class="flex-1 text-center sm:text-left space-y-2">
-                                        <p class="text-xs theme-muted">গ্যালারি বা ক্যামেরা থেকে চেক-ইন ছবি যুক্ত করুন।</p>
-                                        <div class="flex flex-wrap justify-center sm:justify-start gap-2">
-                                            <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-pink-500 hover:bg-pink-600 text-white text-xs font-bold transition inline-flex items-center gap-1.5">
-                                                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-                                                ছবি আপলোড
-                                                <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleCheckInPhotoUpload(event)">
-                                            </label>
-                                            <button type="button" onclick="clearCheckInPhoto()" class="px-3 py-1.5 rounded-xl bg-black text-yellow-400 hover:bg-zinc-800 text-xs font-bold transition">মুছে ফেলুন</button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Right: Fingerprint & Manual Actions -->
-                        <div class="lg:col-span-5 theme-card rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col justify-between gap-6">
-                            <div>
-                                <h3 class="font-bold text-lg text-center mb-1">চেক-ইন / চেক-আউট অ্যাকশন</h3>
-                                <p class="text-xs theme-muted text-center">ম্যানুয়াল বাটন অথবা ফিঙ্গারপ্রিন্ট সেন্সর ব্যবহার করুন</p>
-                            </div>
-                            <div class="flex flex-col items-center justify-center py-2">
-                                <button type="button" id="fingerprintBtn"
-                                    onmousedown="startFingerprintScan()"
-                                    onmouseup="cancelFingerprintScan()"
-                                    onmouseleave="cancelFingerprintScan()"
-                                    ontouchstart="startFingerprintScan(event)"
-                                    ontouchend="cancelFingerprintScan()"
-                                    class="no-select relative w-28 h-28 rounded-full bg-gradient-to-br from-black via-pink-900 to-pink-600 text-yellow-300 flex items-center justify-center shadow-xl transition-all duration-200 overflow-hidden cursor-pointer border-4 border-yellow-400">
-                                    <div class="scan-line"></div>
-                                    <i data-lucide="fingerprint" class="w-14 h-14 relative z-10"></i>
-                                </button>
-                                <span id="fingerprintHint" class="text-xs font-semibold text-pink-500 mt-3 text-center">ফিঙ্গারপ্রিন্ট স্ক্যান করতে চেপে ধরুন (১ সেকেন্ড)</span>
-                            </div>
-                            <button type="button" id="manualActionBtn" onclick="performAction('ম্যানুয়াল')" class="w-full py-3.5 px-4 rounded-2xl glow-btn-pink font-bold text-sm sm:text-base transition flex items-center justify-center gap-2">
-                                <i data-lucide="log-in" class="w-5 h-5"></i>
-                                <span>ম্যানুয়াল চেক-ইন করুন</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Husband Live Message & Voice Panel -->
-                    <div class="theme-card rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
-                        <div class="flex items-center justify-between">
-                            <h3 class="font-bold text-lg flex items-center gap-2">
-                                <i data-lucide="message-circle-heart" class="w-5 h-5 text-pink-500"></i>
-                                লাইভ মেসেজ ও ভয়েস নোট (স্ত্রীর সাথে)
-                            </h3>
-                            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-yellow-400 text-black">রিয়েল-টাইম</span>
-                        </div>
-                        <div id="husbandMessageList" class="space-y-3 max-h-64 overflow-y-auto pr-1"></div>
-                        <div id="husbandReplyBanner" class="hidden p-2.5 rounded-xl theme-sub border-l-4 border-yellow-400 flex items-center justify-between gap-2 text-xs">
-                            <span id="husbandReplyText" class="truncate"></span>
-                            <button type="button" onclick="clearReplyTarget()" class="text-pink-500 font-bold shrink-0">বাতিল</button>
-                        </div>
-                        <div id="husbandRecBar" class="hidden p-2.5 rounded-xl bg-red-600/20 border border-red-500/40 flex items-center justify-between gap-2 text-xs">
-                            <div class="flex items-center gap-2">
-                                <span class="w-2.5 h-2.5 rounded-full bg-red-500 rec-pulse"></span>
-                                <span class="font-bold text-red-400">রেকর্ডিং...</span>
-                                <span id="husbandRecTimer" class="font-mono font-bold">00:00</span>
-                            </div>
-                            <div class="flex items-center gap-2">
-                                <button type="button" onclick="stopVoiceRecording(false)" class="px-2.5 py-1 rounded-lg bg-zinc-800 text-white font-semibold">বাতিল</button>
-                                <button type="button" onclick="stopVoiceRecording(true)" class="px-2.5 py-1 rounded-lg bg-yellow-400 text-black font-bold">পাঠান</button>
-                            </div>
-                        </div>
-                        <form onsubmit="sendTextMessage(event, 'husband')" class="flex items-center gap-2">
-                            <button type="button" onclick="toggleVoiceRecording('husband')" title="ভয়েস মেসেজ রেকর্ড করুন" class="p-2.5 rounded-xl bg-black text-yellow-400 border border-yellow-400/50 hover:bg-pink-600 hover:text-white transition shrink-0">
-                                <i data-lucide="mic" class="w-5 h-5"></i>
-                            </button>
-                            <input type="text" id="husbandMessageInput" placeholder="মেসেজ লিখুন..." class="flex-1 px-3.5 py-2.5 rounded-xl theme-input text-sm">
-                            <button type="submit" class="px-4 py-2.5 rounded-xl glow-btn-pink font-bold text-sm transition inline-flex items-center gap-1.5 shrink-0">
-                                <i data-lucide="send" class="w-4 h-4"></i>
-                                পাঠান
-                            </button>
-                        </form>
-                    </div>
-                </div>
-
-                <!-- ========== WIFE LIVE MONITOR VIEW ========== -->
-                <div id="wifeView" class="hidden space-y-6">
-                    <!-- Summary Stats Row -->
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div class="theme-card rounded-3xl p-5 flex items-center gap-4 shadow-sm">
-                            <div class="w-12 h-12 rounded-2xl bg-pink-500/15 text-pink-500 flex items-center justify-center">
-                                <i data-lucide="clock" class="w-6 h-6"></i>
-                            </div>
-                            <div>
-                                <div class="text-xs theme-muted font-medium">আজকের মোট অবস্থান</div>
-                                <div id="statTotalDuration" class="text-xl font-bold">০ মিনিট</div>
-                            </div>
-                        </div>
-                        <div class="theme-card rounded-3xl p-5 flex items-center gap-4 shadow-sm">
-                            <div class="w-12 h-12 rounded-2xl bg-yellow-400/20 text-yellow-500 flex items-center justify-center">
-                                <i data-lucide="map-pinned" class="w-6 h-6"></i>
-                            </div>
-                            <div>
-                                <div class="text-xs theme-muted font-medium">ভিজিট করা স্থান</div>
-                                <div id="statTotalVisits" class="text-xl font-bold">0 টি স্থান</div>
-                            </div>
-                        </div>
-                        <div class="theme-card rounded-3xl p-5 flex items-center gap-4 shadow-sm">
-                            <div class="w-12 h-12 rounded-2xl bg-black text-yellow-400 border border-yellow-400/30 flex items-center justify-center">
-                                <i data-lucide="refresh-cw" class="w-6 h-6"></i>
-                            </div>
-                            <div>
-                                <div class="text-xs theme-muted font-medium">সর্বশেষ আপডেট</div>
-                                <div id="statLastUpdate" class="text-xl font-bold">--:--</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Live Status & Time Report Grid -->
-                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                        <div class="lg:col-span-7 rounded-[2rem] p-6 text-white shadow-xl border border-pink-500/40 relative overflow-hidden" style="background: linear-gradient(135deg, #0a0a0c 0%, #1f121b 60%, #831843 100%);">
-                            <div class="flex items-start justify-between gap-4">
-                                <div class="flex items-start gap-3.5">
-                                    <div class="relative shrink-0">
-                                        <img id="wifeHeroAvatar" src="https://placehold.co/160x160/facc15/0a0a0c?text=%E0%A6%B8%E0%A7%8D%E0%A6%A4%E0%A7%8D%E0%A6%B0%E0%A7%80" alt="স্ত্রীর ছবি" onclick="triggerProfilePhotoInput('wife')" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full object-cover ring-4 ring-pink-400 shadow-lg cursor-pointer hover:opacity-90 transition">
-                                        <button type="button" onclick="triggerProfilePhotoInput('wife')" title="ছবি পরিবর্তন করুন" class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-pink-500 hover:bg-pink-400 text-white flex items-center justify-center shadow-md border-2 border-black transition">
-                                            <i data-lucide="camera" class="w-3 h-3"></i>
-                                        </button>
-                                    </div>
-                                    <div>
-                                        <div id="wifeLiveBadge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-pink-500/25 text-yellow-300 text-xs font-semibold mb-3">
-                                            <span class="relative flex h-2.5 w-2.5">
-                                                <span class="pulse-ring absolute inline-flex h-full w-full rounded-full"></span>
-                                                <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-pink-400"></span>
-                                            </span>
-                                            লাইভ অবস্থান
-                                        </div>
-                                        <h2 id="wifeCurrentPlace" class="text-2xl sm:text-3xl font-bold">বর্তমানে কোনো সক্রিয় চেক-ইন নেই</h2>
-                                        <p id="wifeCurrentMeta" class="text-zinc-300 text-sm mt-1">সর্বশেষ আপডেট অপেক্ষমাণ</p>
-                                        <a id="wifeMapsLink" href="https://www.google.com/maps/search/?api=1&query=23.7330,90.4172" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black text-xs font-bold transition">
-                                            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
-                                            Google Maps এ দেখুন
-                                        </a>
-                                    </div>
-                                </div>
-                                <div class="text-right shrink-0">
-                                    <div class="text-[11px] uppercase tracking-wider text-yellow-300 font-bold">সময়কাল</div>
-                                    <div id="wifeLiveTimer" class="text-2xl sm:text-3xl font-bold tabular-nums text-white mt-0.5">00:00:00</div>
-                                </div>
-                            </div>
-
-                            <!-- Attached Check-In Photo & Verification -->
-                            <div class="mt-5 flex items-center gap-4 bg-black/40 rounded-2xl p-3 border border-yellow-400/25">
-                                <img id="wifeCurrentPhoto" src="https://placehold.co/160x160/141418/facc15?text=Live" alt="বর্তমান ছবি" onclick="openImageModal(this.src, document.getElementById('wifeCurrentPlace').innerText)" class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover cursor-pointer hover:opacity-90 transition border border-yellow-400/35 shrink-0">
-                                <div class="flex-1 min-w-0">
-                                    <div class="text-xs text-yellow-300 font-semibold">সর্বশেষ সংযুক্ত ছবি ও ভেরিফিকেশন</div>
-                                    <p id="wifeCurrentMethod" class="text-sm text-white font-medium mt-0.5">পদ্ধতি: --</p>
-                                    <p id="wifeCurrentCoords" class="text-xs text-zinc-300 truncate mt-0.5">স্থানাঙ্ক: --</p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Right: Compact Time Analysis & Report Card -->
-                        <div class="lg:col-span-5 theme-card rounded-[2rem] p-5 shadow-sm flex flex-col justify-between gap-4">
-                            <div class="flex items-center justify-between gap-2 flex-wrap">
-                                <h3 class="font-bold text-base flex items-center gap-1.5">
-                                    <i data-lucide="bar-chart-3" class="w-4 h-4 text-yellow-500"></i>
-                                    সময় বিশ্লেষণ ও রিপোর্ট
-                                </h3>
-                                <div class="flex items-center gap-1 bg-black p-1 rounded-xl">
-                                    <button type="button" onclick="setReportPeriod('daily')" id="repBtnDaily" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-pink-500 text-white transition">দৈনিক</button>
-                                    <button type="button" onclick="setReportPeriod('weekly')" id="repBtnWeekly" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-zinc-300 hover:text-yellow-400 transition">সাপ্তাহিক</button>
-                                    <button type="button" onclick="setReportPeriod('monthly')" id="repBtnMonthly" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-zinc-300 hover:text-yellow-400 transition">মাসিক</button>
-                                </div>
-                            </div>
-                            <div class="space-y-4">
-                                <div>
-                                    <div class="flex items-center justify-between text-xs font-semibold mb-1.5">
-                                        <span class="text-pink-500">🏠 পরিবারকে সময়</span>
-                                        <span id="repFamilyTime" class="tabular-nums">০ মিনিট</span>
-                                    </div>
-                                    <div class="w-full h-3 rounded-full bg-black/40 overflow-hidden border border-pink-500/20">
-                                        <div id="repFamilyBar" class="h-full bg-gradient-to-r from-pink-500 to-rose-400 rounded-full transition-all duration-500" style="width: 50%"></div>
-                                    </div>
-                                </div>
-                                <div>
-                                    <div class="flex items-center justify-between text-xs font-semibold mb-1.5">
-                                        <span class="text-yellow-500">💼 অন্যান্য ক্ষেত্র (অফিস/বাইরে)</span>
-                                        <span id="repOtherTime" class="tabular-nums">০ মিনিট</span>
-                                    </div>
-                                    <div class="w-full h-3 rounded-full bg-black/40 overflow-hidden border border-yellow-400/20">
-                                        <div id="repOtherBar" class="h-full bg-gradient-to-r from-yellow-400 to-amber-500 rounded-full transition-all duration-500" style="width: 50%"></div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="p-3 rounded-2xl theme-sub flex items-center justify-between text-xs">
-                                <span id="repSummaryLabel" class="theme-muted">দৈনিক সারসংক্ষেপ</span>
-                                <span id="repVisitsBadge" class="font-bold text-pink-500">0 টি ভিজিট</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Mock Map Preview + Wife Message Panel -->
-                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                        <div class="lg:col-span-5 theme-card rounded-[2rem] p-4 shadow-sm flex flex-col">
-                            <div class="flex items-center justify-between px-2 pb-3">
-                                <span class="font-bold text-sm flex items-center gap-1.5">
-                                    <i data-lucide="map" class="w-4 h-4 text-pink-500"></i>
-                                    লাইভ ম্যাপ প্রিভিউ
-                                </span>
-                                <a id="mapPreviewLink" href="https://www.google.com/maps/search/?api=1&query=23.7330,90.4172" target="_blank" rel="noopener noreferrer" class="text-[11px] px-2.5 py-0.5 rounded-full bg-yellow-400 text-black font-bold hover:bg-yellow-300 transition">ম্যাপ খুলুন ↗</a>
-                            </div>
-                            <div class="flex-1 min-h-[210px] rounded-2xl relative overflow-hidden bg-gradient-to-br from-black via-zinc-900 to-pink-950 border border-pink-500/30 flex items-center justify-center">
-                                <svg class="absolute inset-0 w-full h-full opacity-25" xmlns="http://www.w3.org/2000/svg">
-                                    <defs>
-                                        <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
-                                            <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#facc15" stroke-width="0.6"></path>
-                                        </pattern>
-                                    </defs>
-                                    <rect width="100%" height="100%" fill="url(#grid)"></rect>
-                                    <path d="M 0 120 Q 120 70 250 130 T 500 90" fill="none" stroke="#ec4899" stroke-width="3" stroke-dasharray="6,4" opacity="0.7"></path>
-                                </svg>
-                                <div class="relative z-10 flex flex-col items-center">
-                                    <div class="px-3 py-1 rounded-full bg-yellow-400 text-black text-xs font-extrabold shadow-lg mb-2" id="mapPinLabel">ঢাকা</div>
-                                    <div class="relative w-10 h-10 rounded-full bg-pink-500 text-white flex items-center justify-center shadow-lg shadow-pink-500/50 pulse-ring">
-                                        <i data-lucide="map-pin" class="w-5 h-5 relative z-10"></i>
-                                    </div>
-                                    <div class="mt-2 bg-black/80 text-yellow-300 px-2.5 py-1 rounded-lg text-[11px] font-medium border border-yellow-400/30" id="mapCoordsBadge">23.7330° N, 90.4172° E</div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="lg:col-span-7 theme-card rounded-[2rem] p-5 shadow-sm flex flex-col gap-4">
-                            <div class="flex items-center justify-between">
-                                <h3 class="font-bold text-base flex items-center gap-2">
-                                    <i data-lucide="message-circle-heart" class="w-5 h-5 text-pink-500"></i>
-                                    লাইভ মেসেজ ও ভয়েস নোট (স্বামীর সাথে)
-                                </h3>
-                                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-pink-500 text-white">রিপ্লাই সাপোর্ট</span>
-                            </div>
-                            <div id="wifeMessageList" class="space-y-3 max-h-56 overflow-y-auto pr-1 flex-1"></div>
-                            <div id="wifeReplyBanner" class="hidden p-2.5 rounded-xl theme-sub border-l-4 border-pink-500 flex items-center justify-between gap-2 text-xs">
-                                <span id="wifeReplyText" class="truncate"></span>
-                                <button type="button" onclick="clearReplyTarget()" class="text-yellow-500 font-bold shrink-0">বাতিল</button>
-                            </div>
-                            <div id="wifeRecBar" class="hidden p-2.5 rounded-xl bg-red-600/20 border border-red-500/40 flex items-center justify-between gap-2 text-xs">
-                                <div class="flex items-center gap-2">
-                                    <span class="w-2.5 h-2.5 rounded-full bg-red-500 rec-pulse"></span>
-                                    <span class="font-bold text-red-400">রেকর্ডিং...</span>
-                                    <span id="wifeRecTimer" class="font-mono font-bold">00:00</span>
-                                </div>
-                                <div class="flex items-center gap-2">
-                                    <button type="button" onclick="stopVoiceRecording(false)" class="px-2.5 py-1 rounded-lg bg-zinc-800 text-white font-semibold">বাতিল</button>
-                                    <button type="button" onclick="stopVoiceRecording(true)" class="px-2.5 py-1 rounded-lg bg-yellow-400 text-black font-bold">পাঠান</button>
-                                </div>
-                            </div>
-                            <form onsubmit="sendTextMessage(event, 'wife')" class="flex items-center gap-2">
-                                <button type="button" onclick="toggleVoiceRecording('wife')" title="ভয়েস মেসেজ রেকর্ড করুন" class="p-2.5 rounded-xl bg-black text-yellow-400 border border-yellow-400/50 hover:bg-pink-600 hover:text-white transition shrink-0">
-                                    <i data-lucide="mic" class="w-5 h-5"></i>
-                                </button>
-                                <input type="text" id="wifeMessageInput" placeholder="মেসেজ লিখুন..." class="flex-1 px-3.5 py-2.5 rounded-xl theme-input text-sm">
-                                <button type="submit" class="px-4 py-2.5 rounded-xl glow-btn-yellow font-bold text-sm transition inline-flex items-center gap-1.5 shrink-0">
-                                    <i data-lucide="send" class="w-4 h-4"></i>
-                                    পাঠান
-                                </button>
-                            </form>
-                        </div>
-                    </div>
-
-                    <!-- Daily Activity Timeline -->
-                    <div class="theme-card rounded-[2rem] p-5 sm:p-6 shadow-sm">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
-                            <div>
-                                <h3 class="font-bold text-lg flex items-center gap-2">
-                                    <i data-lucide="history" class="w-5 h-5 text-yellow-500"></i>
-                                    দৈনিক চলাচল ও অবস্থান টাইমলাইন
-                                </h3>
-                                <p class="text-xs theme-muted">ঢোকার সময়, বের হওয়ার সময়, অবস্থানকাল, ছবি এবং Google Maps লিংক</p>
-                            </div>
-                            <button type="button" onclick="downloadJSON()" class="text-xs font-bold px-3 py-2 rounded-xl bg-black text-yellow-400 hover:bg-pink-600 hover:text-white transition inline-flex items-center gap-1.5 self-start sm:self-auto">
-                                <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                                JSON ডাউনলোড
-                            </button>
-                        </div>
-                        <div id="timelineContainer" class="space-y-4"></div>
-                    </div>
-                </div>
-
-                <!-- ========== ACTIVITY LOG VIEW ========== -->
-                <div id="activityView" class="hidden space-y-6">
-                    <div class="theme-card rounded-[2rem] p-5 sm:p-6 shadow-sm space-y-5">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-pink-500/20 pb-4">
-                            <div>
-                                <h2 class="text-xl font-bold flex items-center gap-2">
-                                    <i data-lucide="activity" class="w-5 h-5 text-pink-500"></i>
-                                    অ্যাক্টিভিটি লগ (Activity Log)
-                                </h2>
-                                <p class="text-xs theme-muted mt-0.5">সকল লগইন, চেক-ইন/আউট, মেসেজ, ভয়েস, রেড অ্যালার্ম ও GitHub সিঙ্কের রেকর্ড</p>
-                            </div>
-                            <div class="flex flex-wrap items-center gap-2">
-                                <button type="button" onclick="testAllNotifications()" class="px-3.5 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold shadow transition inline-flex items-center gap-1.5">
-                                    <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i>
-                                    নোটিফিকেশন টেস্ট
-                                </button>
-                                <button type="button" onclick="testRedAlarm()" class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow transition inline-flex items-center gap-1.5">
-                                    <i data-lucide="siren" class="w-3.5 h-3.5"></i>
-                                    অ্যালার্ম টেস্ট
-                                </button>
-                                <button type="button" onclick="clearActivityLogs()" class="px-3.5 py-2 rounded-xl bg-black text-yellow-400 hover:bg-pink-600 hover:text-white text-xs font-bold transition inline-flex items-center gap-1.5">
-                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                    লগ ক্লিয়ার করুন
-                                </button>
-                            </div>
-                        </div>
-                        <div id="activityLogList" class="space-y-3 max-h-[60vh] overflow-y-auto pr-1"></div>
-                    </div>
-                </div>
-
-                <!-- ========== GITHUB SYNC & SETTINGS VIEW ========== -->
-                <div id="githubView" class="hidden space-y-6">
-                    <div class="theme-card rounded-[2rem] p-6 shadow-sm space-y-6">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-pink-500/20 pb-5">
-                            <div class="flex items-center gap-3">
-                                <div class="w-12 h-12 rounded-2xl bg-black text-yellow-400 border border-yellow-400/40 flex items-center justify-center">
-                                    <i data-lucide="github" class="w-6 h-6"></i>
-                                </div>
-                                <div>
-                                    <h2 class="text-xl font-bold">GitHub সিঙ্ক ও ডেটাবেস সেটিংস</h2>
-                                    <p class="text-xs theme-muted">GitHub রিপোজিটরিতে স্বয়ংক্রিয় ব্যাকআপ, প্রোফাইল ছবি ও লগইন তথ্য পরিবর্তন</p>
-                                </div>
-                            </div>
-                            <button type="button" onclick="syncToGitHub(false)" id="syncNowBtn" class="px-5 py-2.5 rounded-xl glow-btn-pink text-sm font-bold transition inline-flex items-center justify-center gap-2">
-                                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-                                এখনই সিঙ্ক করুন
-                            </button>
-                        </div>
-
-                        <!-- Config Form -->
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-xs font-semibold theme-muted mb-1.5">GitHub Repository (username/repo)</label>
-                                <input type="text" id="ghRepo" value="mdfaruk6420/sathi-tracker" class="w-full px-3.5 py-2.5 rounded-xl theme-input text-sm">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold theme-muted mb-1.5">Branch</label>
-                                <input type="text" id="ghBranch" value="main" class="w-full px-3.5 py-2.5 rounded-xl theme-input text-sm">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold theme-muted mb-1.5">ডেটা ফাইল পাথ</label>
-                                <input type="text" id="ghFilePath" value="data/checkins.json" class="w-full px-3.5 py-2.5 rounded-xl theme-input text-sm">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold theme-muted mb-1.5">Personal Access Token (PAT - ঐচ্ছিক)</label>
-                                <input type="password" id="ghToken" placeholder="ghp_xxxxxxxxxxxx" class="w-full px-3.5 py-2.5 rounded-xl theme-input text-sm">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold theme-muted mb-1.5">স্বামীর পাসওয়ার্ড</label>
-                                <input type="text" id="credHusbandPass" class="w-full px-3.5 py-2.5 rounded-xl theme-input text-sm">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold theme-muted mb-1.5">স্ত্রীর পাসওয়ার্ড</label>
-                                <input type="text" id="credWifePass" class="w-full px-3.5 py-2.5 rounded-xl theme-input text-sm">
-                            </div>
-                            <div class="md:col-span-2 flex items-center justify-between p-3.5 rounded-xl theme-sub">
-                                <div>
-                                    <div class="text-sm font-semibold">অটো ডেটা আপডেট (Auto-Sync)</div>
-                                    <div class="text-xs theme-muted">প্রতি চেক-ইন/আউট ও মেসেজে স্বয়ংক্রিয়ভাবে সিঙ্ক হবে</div>
-                                </div>
-                                <label class="relative inline-flex items-center cursor-pointer">
-                                    <input type="checkbox" id="ghAutoSync" class="sr-only peer" checked onchange="saveGithubSettings(false)">
-                                    <div class="w-11 h-6 bg-zinc-600 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-pink-500"></div>
-                                </label>
-                            </div>
-                        </div>
-
-                        <div class="flex flex-wrap items-center gap-3">
-                            <button type="button" onclick="saveGithubSettings(true)" class="px-4 py-2 rounded-xl glow-btn-yellow text-xs font-bold transition">সেটিংস সংরক্ষণ করুন</button>
-                            <button type="button" onclick="pullFromGitHub()" id="pullGithubBtn" class="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5">
-                                <i data-lucide="cloud-download" class="w-4 h-4"></i>
-                                ডেটা রিলোড (GitHub থেকে আনুন)
-                            </button>
-                            <button type="button" onclick="downloadJSON()" class="px-4 py-2 rounded-xl bg-black text-yellow-400 hover:bg-pink-600 hover:text-white text-xs font-bold transition inline-flex items-center gap-1.5">
-                                <i data-lucide="file-json" class="w-4 h-4"></i>
-                                ডেটাবেস JSON ডাউনলোড
-                            </button>
-                            <span id="lastSyncLabel" class="text-xs theme-muted ml-auto">সর্বশেষ সিঙ্ক: এইমাত্র</span>
-                        </div>
-
-                        <!-- Profile Photo Manager -->
-                        <div class="p-4 sm:p-5 rounded-2xl theme-sub space-y-4">
-                            <div class="flex items-center justify-between flex-wrap gap-2">
-                                <h3 class="font-bold text-base flex items-center gap-2">
-                                    <i data-lucide="image" class="w-4 h-4 text-pink-500"></i>
-                                    প্রোফাইল ছবি সেটিংস (স্বামী ও স্ত্রী)
-                                </h3>
-                                <span class="text-[11px] theme-muted">ছবি স্বয়ংক্রিয়ভাবে রিসাইজ করে সংরক্ষিত হয়</span>
-                            </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div class="p-3.5 rounded-2xl theme-card flex items-center gap-3.5">
-                                    <img id="settingsHusbandAvatar" src="https://placehold.co/120x120/ec4899/ffffff?text=%E0%A6%B8%E0%A7%8D%E0%A6%AC%E0%A6%BE" alt="স্বামী" class="w-14 h-14 rounded-full object-cover ring-2 ring-pink-500 shrink-0">
-                                    <div class="flex-1 min-w-0 space-y-1.5">
-                                        <div class="font-bold text-sm">স্বামীর ছবি</div>
-                                        <div class="flex flex-wrap gap-1.5">
-                                            <button type="button" onclick="triggerProfilePhotoInput('husband')" class="px-2.5 py-1 rounded-lg bg-pink-500 hover:bg-pink-600 text-white text-[11px] font-bold transition">আপলোড</button>
-                                            <button type="button" onclick="resetProfilePhoto('husband')" class="px-2.5 py-1 rounded-lg bg-black text-yellow-400 hover:bg-zinc-800 text-[11px] font-semibold transition">রিসেট</button>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="p-3.5 rounded-2xl theme-card flex items-center gap-3.5">
-                                    <img id="settingsWifeAvatar" src="https://placehold.co/120x120/facc15/0a0a0c?text=%E0%A6%B8%E0%A7%8D%E0%A6%A4%E0%A7%8D%E0%A6%B0%E0%A7%80" alt="স্ত্রী" class="w-14 h-14 rounded-full object-cover ring-2 ring-yellow-400 shrink-0">
-                                    <div class="flex-1 min-w-0 space-y-1.5">
-                                        <div class="font-bold text-sm">স্ত্রীর ছবি</div>
-                                        <div class="flex flex-wrap gap-1.5">
-                                            <button type="button" onclick="triggerProfilePhotoInput('wife')" class="px-2.5 py-1 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black text-[11px] font-bold transition">আপলোড</button>
-                                            <button type="button" onclick="resetProfilePhoto('wife')" class="px-2.5 py-1 rounded-lg bg-black text-pink-400 hover:bg-zinc-800 text-[11px] font-semibold transition">রিসেট</button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- JSON Database Preview -->
-                        <div>
-                            <div class="flex items-center justify-between mb-2">
-                                <span class="text-xs font-bold theme-muted uppercase tracking-wider">GitHub ডেটাবেস প্রিভিউ (data/checkins.json)</span>
-                                <span class="text-[11px] text-black bg-yellow-400 px-2 py-0.5 rounded-full font-bold">সিঙ্ক প্রস্তুত</span>
-                            </div>
-                            <pre id="jsonPreview" class="bg-black text-yellow-300 border border-pink-500/35 p-4 rounded-2xl text-xs overflow-x-auto max-h-64 font-mono leading-relaxed"></pre>
-                        </div>
-                    </div>
-                </div>
-
-            </main>
-        </div>
-    </div>
-
-    <script>
-        // ================= CONSTANTS & STATE =================
-        const STORAGE_KEY = 'sathi_track_data_v5';
-        const THEME_KEY = 'sathi_track_theme_mode';
-        const DEFAULT_HUSBAND_AVATAR = 'https://placehold.co/160x160/ec4899/ffffff?text=%E0%A6%B8%E0%A7%8D%E0%A6%AC%E0%A6%BE';
-        const DEFAULT_WIFE_AVATAR = 'https://placehold.co/160x160/facc15/0a0a0c?text=%E0%A6%B8%E0%A7%8D%E0%A6%A4%E0%A7%8D%E0%A6%B0%E0%A7%80';
-
-        let currentRole = null;
-        let pendingLoginRole = null;
-        let currentTab = 'main';
-        let currentReportPeriod = 'daily';
-        let themeMode = 'auto';
-        let soundEnabled = true;
-        let audioCtx = null;
-        let redAlarmInterval = null;
-        let activeAlarmKey = null;
-        let dismissedAlarms = {};
-        let overScreenTimer = null;
-        let overScreenIsAlarm = false;
-        let timerInterval = null;
-        let scanTimeout = null;
-        let uploadedCheckInPhoto = null;
-        let replyTarget = null;
-        let mediaRecorder = null;
-        let voiceChunks = [];
-        let recordingRole = null;
-        let recTimerInterval = null;
-        let recSeconds = 0;
-        let isSyncing = false;
-        let pendingSync = false;
-        let gpsWatchId = null;
-        let lastLiveLat = null;
-        let lastLiveLng = null;
-        let lastGpsSyncAt = 0;
-        const defaultState = {
-            consentEnabled: true,
-            profiles: {
-                husbandPhoto: DEFAULT_HUSBAND_AVATAR,
-                wifePhoto: DEFAULT_WIFE_AVATAR
-            },
-            credentials: {
-                husband: { user: 'husband', pass: '1234' },
-                wife: { user: 'wife', pass: '1234' }
-            },
-            activeSession: {
-                id: 'sess-active',
-                place: 'অফিস (মতিঝিল বাণিজ্যিক এলাকা)',
-                coords: '23.7330° N, 90.4172° E',
-                lat: 23.7330,
-                lng: 90.4172,
-                checkInTime: Date.now() - (2 * 60 * 60 * 1000 + 18 * 60 * 1000),
-                method: 'ফিঙ্গারপ্রিন্ট',
-                photo: 'https://placehold.co/400x300/831843/facc15?text=Office+Check-In'
-            },
-            logs: [
-                {
-                    id: 'log-1',
-                    place: 'বাসা (উত্তরা সেক্টর ৭)',
-                    coords: '23.8759° N, 90.3795° E',
-                    lat: 23.8759,
-                    lng: 90.3795,
-                    checkInTime: Date.now() - (11 * 60 * 60 * 1000),
-                    checkOutTime: Date.now() - (3 * 60 * 60 * 1000),
-                    durationMs: 8 * 60 * 60 * 1000,
-                    method: 'ফিঙ্গারপ্রিন্ট',
-                    photo: 'https://placehold.co/400x300/141418/ec4899?text=Home+Morning'
-                },
-                {
-                    id: 'log-2',
-                    place: 'কাঁচাবাজার ও গ্রোসারি',
-                    coords: '23.8680° N, 90.3820° E',
-                    lat: 23.8680,
-                    lng: 90.3820,
-                    checkInTime: Date.now() - (15 * 60 * 60 * 1000),
-                    checkOutTime: Date.now() - (14 * 60 * 60 * 1000 + 15 * 60 * 1000),
-                    durationMs: 45 * 60 * 1000,
-                    method: 'ম্যানুয়াল',
-                    photo: 'https://placehold.co/400x300/ec4899/ffffff?text=Bazar+Visit'
-                }
-            ],
-            messages: [
-                {
-                    id: 'msg-1',
-                    sender: 'wife',
-                    type: 'text',
-                    text: 'অফিসে পৌঁছেছো? লাঞ্চ করে নিও কিন্তু!',
-                    time: Date.now() - (60 * 60 * 1000),
-                    replyTo: null
-                },
-                {
-                    id: 'msg-2',
-                    sender: 'husband',
-                    type: 'text',
-                    text: 'হ্যাঁ, পৌঁছে গেছি। বিকেলে ফিরব।',
-                    time: Date.now() - (45 * 60 * 1000),
-                    replyTo: { id: 'msg-1', sender: 'wife', text: 'অফিসে পৌঁছেছো? লাঞ্চ করে নিও কিন্তু!' }
-                }
-            ],
-            activityLogs: [
-                {
-                    id: 'act-init',
-                    type: 'checkin',
-                    title: 'চেক-ইন সম্পন্ন',
-                    detail: 'অফিস (মতিঝিল বাণিজ্যিক এলাকা) • পদ্ধতি: ফিঙ্গারপ্রিন্ট',
-                    actor: 'husband',
-                    timestamp: Date.now() - (2 * 60 * 60 * 1000 + 18 * 60 * 1000)
-                }
-            ],
-            lastEvent: null,
-            github: {
-                repo: 'mdfaruk6420/sathi-tracker',
-                branch: 'main',
-                filePath: 'data/checkins.json',
-                token: '',
-                autoSync: true,
-                lastSync: new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })
-            }
-        };
-
-        let appState = loadState();
-
-        // ================= UTILITIES =================
-        function safeRefreshIcons() {
-            try {
-                if (window.lucide && typeof window.lucide.createIcons === 'function') {
-                    window.lucide.createIcons();
-                }
-            } catch (e) {
-                console.warn('Lucide icon refresh skipped:', e);
-            }
-        }
-
-        function escapeHtml(str) {
-            return String(str || '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#039;');
-        }
-
-        function getMapsUrl(lat, lng, fallbackCoords) {
-            if (typeof lat === 'number' && typeof lng === 'number' && !isNaN(lat) && !isNaN(lng)) {
-                return 'https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng;
-            }
-            const nums = String(fallbackCoords || '').match(/-?\d+(\.\d+)?/g);
-            if (nums && nums.length >= 2) {
-                return 'https://www.google.com/maps/search/?api=1&query=' + nums[0] + ',' + nums[1];
-            }
-            return 'https://www.google.com/maps/search/?api=1&query=23.7330,90.4172';
-        }
-
-        function loadState() {
-            try {
-                const raw = localStorage.getItem(STORAGE_KEY);
-                if (raw) {
-                    const parsed = JSON.parse(raw);
-                    if (parsed && typeof parsed === 'object') return parsed;
-                }
-            } catch (e) {
-                console.warn('localStorage load failed:', e);
-            }
-            return JSON.parse(JSON.stringify(defaultState));
-        }
-
-        function saveState(triggerSync) {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-                updateJsonPreview();
-            } catch (e) {
-                showToast('স্টোরেজ পূর্ণ! ছবির সাইজ ছোট করুন।', 'error');
-            }
-            if (triggerSync && appState.github && appState.github.autoSync && appState.github.token) {
-                syncToGitHub(true);
-            }
-        }
-
-        function formatTime(ts) {
-            if (!ts) return '--:--';
-            try {
-                return new Date(ts).toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
-            } catch (e) {
-                return new Date(ts).toTimeString().slice(0, 5);
-            }
-        }
-
-        function formatDurationHMS(ms) {
-            if (!ms || ms < 0) ms = 0;
-            const totalSec = Math.floor(ms / 1000);
-            const h = String(Math.floor(totalSec / 3600)).padStart(2, '0');
-            const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
-            const s = String(totalSec % 60).padStart(2, '0');
-            return h + ':' + m + ':' + s;
-        }
-
-        function formatDurationBangla(ms) {
-            if (!ms || ms < 0) return '০ মিনিট';
-            const totalMin = Math.floor(ms / 60000);
-            const h = Math.floor(totalMin / 60);
-            const m = totalMin % 60;
-            if (h > 0 && m > 0) return h + ' ঘণ্টা ' + m + ' মিনিট';
-            if (h > 0) return h + ' ঘণ্টা';
-            return m + ' মিনিট';
-        }
-
-        function showToast(message, type) {
-            const container = document.getElementById('toastContainer');
-            if (!container) return;
-            const toast = document.createElement('div');
-            const bg = type === 'error'
-                ? 'bg-red-600 text-white'
-                : type === 'info'
-                    ? 'bg-black text-yellow-400 border border-yellow-400/50'
-                    : 'bg-pink-600 text-white';
-            toast.className = 'pointer-events-auto px-4 py-3 rounded-2xl shadow-xl text-sm font-semibold flex items-center gap-2 transition-all duration-300 ' + bg;
-            toast.innerHTML = '<i data-lucide="' + (type === 'error' ? 'alert-circle' : 'check-circle-2') + '" class="w-4 h-4 shrink-0"></i><span>' + escapeHtml(message) + '</span>';
-            container.appendChild(toast);
-            safeRefreshIcons();
-            setTimeout(function() {
-                toast.style.opacity = '0';
-                toast.style.transform = 'translateY(-10px)';
-                setTimeout(function() {
-                    if (toast.parentNode) toast.parentNode.removeChild(toast);
-                }, 300);
-            }, 3000);
-        }
-
-        // ================= PROFILE PHOTOS =================
-        function ensureProfiles() {
-            if (!appState.profiles || typeof appState.profiles !== 'object') {
-                appState.profiles = {
-                    husbandPhoto: DEFAULT_HUSBAND_AVATAR,
-                    wifePhoto: DEFAULT_WIFE_AVATAR
-                };
-            }
-            if (!appState.profiles.husbandPhoto) appState.profiles.husbandPhoto = DEFAULT_HUSBAND_AVATAR;
-            if (!appState.profiles.wifePhoto) appState.profiles.wifePhoto = DEFAULT_WIFE_AVATAR;
-        }
-
-        function getProfilePhoto(role) {
-            ensureProfiles();
-            return role === 'wife' ? appState.profiles.wifePhoto : appState.profiles.husbandPhoto;
-        }
-
-        function triggerProfilePhotoInput(role) {
-            const input = document.getElementById(role + 'ProfileInput');
-            if (input) input.click();
-        }
-
-        function handleProfilePhotoUpload(event, role) {
-            const file = event && event.target && event.target.files ? event.target.files[0] : null;
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                const img = new Image();
-                img.onload = function() {
-                    try {
-                        const maxSize = 220;
-                        let w = img.width;
-                        let h = img.height;
-                        if (w > h && w > maxSize) {
-                            h = Math.round((h * maxSize) / w);
-                            w = maxSize;
-                        } else if (h > maxSize) {
-                            w = Math.round((w * maxSize) / h);
-                            h = maxSize;
-                        }
-                        const canvas = document.createElement('canvas');
-                        canvas.width = w;
-                        canvas.height = h;
-                        const ctx = canvas.getContext('2d');
-                        ctx.drawImage(img, 0, 0, w, h);
-                        const compressed = canvas.toDataURL('image/jpeg', 0.8);
-                        ensureProfiles();
-                        if (role === 'wife') appState.profiles.wifePhoto = compressed;
-                        else appState.profiles.husbandPhoto = compressed;
-                        saveState(true);
-                        renderProfilePhotos();
-                        renderMessages();
-                        addActivityLog('message', 'প্রোফাইল ছবি আপডেট', (role === 'wife' ? 'স্ত্রীর' : 'স্বামীর') + ' নতুন প্রোফাইল ছবি যুক্ত হয়েছে', role);
-                        showToast((role === 'wife' ? 'স্ত্রীর' : 'স্বামীর') + ' প্রোফাইল ছবি আপডেট হয়েছে!');
-                    } catch (err) {
-                        console.warn('Profile photo error:', err);
-                        showToast('ছবি প্রসেস করতে সমস্যা হয়েছে।', 'error');
-                    }
-                };
-                img.src = e.target.result;
-            };
-            reader.readAsDataURL(file);
-            event.target.value = '';
-        }
-
-        function resetProfilePhoto(role) {
-            ensureProfiles();
-            if (role === 'wife') appState.profiles.wifePhoto = DEFAULT_WIFE_AVATAR;
-            else appState.profiles.husbandPhoto = DEFAULT_HUSBAND_AVATAR;
-            saveState(true);
-            renderProfilePhotos();
-            renderMessages();
-            showToast((role === 'wife' ? 'স্ত্রীর' : 'স্বামীর') + ' প্রোফাইল ছবি রিসেট হয়েছে।', 'info');
-        }
-
-        function renderProfilePhotos() {
-            ensureProfiles();
-            const hPhoto = appState.profiles.husbandPhoto;
-            const wPhoto = appState.profiles.wifePhoto;
-            const setSrc = function(id, src) {
-                const el = document.getElementById(id);
-                if (el) el.src = src;
-            };
-            setSrc('loginHusbandAvatar', hPhoto);
-            setSrc('loginWifeAvatar', wPhoto);
-            setSrc('husbandHeroAvatar', hPhoto);
-            setSrc('wifeHeroAvatar', wPhoto);
-            setSrc('settingsHusbandAvatar', hPhoto);
-            setSrc('settingsWifeAvatar', wPhoto);
-            if (currentRole) {
-                setSrc('navUserAvatar', currentRole === 'wife' ? wPhoto : hPhoto);
-            }
-        }
-
-        // ================= THEME (AUTO / DAY / NIGHT) =================
-        function loadThemeMode() {
-            try {
-                const saved = localStorage.getItem(THEME_KEY);
-                if (saved === 'auto' || saved === 'day' || saved === 'night') return saved;
-            } catch (e) {
-                console.warn('Theme load warning:', e);
-            }
-            return 'auto';
-        }
-
-        function applyTheme() {
-            const hour = new Date().getHours();
-            const isDay = themeMode === 'day' || (themeMode === 'auto' && hour >= 6 && hour < 18);
-            if (isDay) document.body.classList.add('day-mode');
-            else document.body.classList.remove('day-mode');
-
-            const label = themeMode === 'auto' ? 'অটো' : (themeMode === 'day' ? 'দিন' : 'রাত');
-            const navLbl = document.getElementById('navThemeLabel');
-            const loginLbl = document.getElementById('loginThemeLabel');
-            const navIcon = document.getElementById('navThemeIcon');
-            if (navLbl) navLbl.textContent = label;
-            if (loginLbl) loginLbl.textContent = label;
-            if (navIcon) {
-                navIcon.setAttribute('data-lucide', themeMode === 'auto' ? 'sun-moon' : (themeMode === 'day' ? 'sun' : 'moon'));
-            }
-            safeRefreshIcons();
-        }
-
-        function cycleThemeMode() {
-            if (themeMode === 'auto') themeMode = 'day';
-            else if (themeMode === 'day') themeMode = 'night';
-            else themeMode = 'auto';
-            try {
-                localStorage.setItem(THEME_KEY, themeMode);
-            } catch (e) {
-                console.warn('Theme save warning:', e);
-            }
-            applyTheme();
-            showToast('থিম মোড: ' + (themeMode === 'auto' ? 'অটোমেটিক' : (themeMode === 'day' ? 'দিন' : 'রাত')), 'info');
-        }
-
-        // ================= AUDIO & ALARM =================
-        function getAudioContext() {
-            try {
-                if (!audioCtx) {
-                    const Ctx = window.AudioContext || window.webkitAudioContext;
-                    if (Ctx) audioCtx = new Ctx();
-                }
-                if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-                return audioCtx;
-            } catch (e) {
-                return null;
-            }
-        }
-
-        function toggleSoundEnabled() {
-            soundEnabled = !soundEnabled;
-            const lbl = document.getElementById('navSoundLabel');
-            const icon = document.getElementById('navSoundIcon');
-            if (lbl) lbl.textContent = soundEnabled ? 'সাউন্ড' : 'মিউট';
-            if (icon) icon.setAttribute('data-lucide', soundEnabled ? 'volume-2' : 'volume-x');
-            if (!soundEnabled) stopRedAlarmSound();
-            showToast(soundEnabled ? 'সাউন্ড চালু হয়েছে' : 'সাউন্ড মিউট করা হয়েছে', 'info');
-            safeRefreshIcons();
-        }
-
-        function playNotificationSound() {
-            if (!soundEnabled) return;
-            try {
-                const ctx = getAudioContext();
-                if (!ctx) return;
-                const now = ctx.currentTime;
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(660, now);
-                osc.frequency.exponentialRampToValueAtTime(990, now + 0.14);
-                gain.gain.setValueAtTime(0.001, now);
-                gain.gain.exponentialRampToValueAtTime(0.18, now + 0.03);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.4);
-            } catch (e) {
-                console.warn('Chime failed:', e);
-            }
-        }
-
-        function startRedAlarmSound() {
-            if (!soundEnabled) return;
-            stopRedAlarmSound();
-            const beep = function() {
-                if (!soundEnabled) return;
-                try {
-                    const ctx = getAudioContext();
-                    if (!ctx) return;
-                    const now = ctx.currentTime;
-                    const osc = ctx.createOscillator();
-                    const gain = ctx.createGain();
-                    osc.type = 'sawtooth';
-                    osc.frequency.setValueAtTime(880, now);
-                    osc.frequency.linearRampToValueAtTime(520, now + 0.35);
-                    gain.gain.setValueAtTime(0.15, now);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
-                    osc.connect(gain);
-                    gain.connect(ctx.destination);
-                    osc.start(now);
-                    osc.stop(now + 0.42);
-                } catch (e) {
-                    console.warn('Alarm beep failed:', e);
-                }
-            };
-            beep();
-            redAlarmInterval = setInterval(beep, 650);
-        }
-
-        function stopRedAlarmSound() {
-            if (redAlarmInterval) {
-                clearInterval(redAlarmInterval);
-                redAlarmInterval = null;
-            }
-        }
-
-        // ================= 3-LAYER NOTIFICATIONS =================
-        function updatePushPermissionButton() {
-            const btn = document.getElementById('navPushBtn');
-            const lbl = document.getElementById('navPushLabel');
-            const icon = document.getElementById('navPushIcon');
-            if (!btn || !lbl) return;
-            try {
-                if (!('Notification' in window)) {
-                    lbl.textContent = 'সাপোর্ট নেই';
-                    if (icon) icon.setAttribute('data-lucide', 'bell-off');
-                } else if (Notification.permission === 'granted') {
-                    lbl.textContent = 'নোটিফিকেশন চালু';
-                    btn.className = 'px-2.5 py-1.5 rounded-xl text-xs font-bold bg-pink-600 text-white border border-yellow-400/60 transition flex items-center gap-1';
-                    if (icon) icon.setAttribute('data-lucide', 'bell-ring');
-                } else if (Notification.permission === 'denied') {
-                    lbl.textContent = 'ব্লকড';
-                    btn.className = 'px-2.5 py-1.5 rounded-xl text-xs font-bold bg-red-900 text-red-200 border border-red-500/60 transition flex items-center gap-1';
-                    if (icon) icon.setAttribute('data-lucide', 'bell-off');
-                } else {
-                    lbl.textContent = 'অনুমতি প্রয়োজন';
-                    if (icon) icon.setAttribute('data-lucide', 'bell-plus');
-                }
-            } catch (e) {
-                console.warn('Permission check skipped:', e);
-            }
-            safeRefreshIcons();
-        }
-
-        function requestNotificationPermission() {
-            try {
-                if (!('Notification' in window)) {
-                    showToast('এই ব্রাউজারে সিস্টেম নোটিফিকেশন সাপোর্ট নেই।', 'error');
-                    return;
-                }
-                if (Notification.permission === 'granted') {
-                    showToast('ফোন নোটিফিকেশন আগে থেকেই চালু আছে!');
-                    sendSystemNotification('সাথী ট্র্যাক', 'ফোন নোটিফিকেশন বার সঠিকভাবে চালু আছে।', false);
-                    return;
-                }
-                if (Notification.permission === 'denied') {
-                    showToast('নোটিফিকেশন ব্লক করা আছে! ব্রাউজার সেটিংস থেকে অনুমতি দিন।', 'error');
-                    return;
-                }
-                const p = Notification.requestPermission();
-                if (p && typeof p.then === 'function') {
-                    p.then(function(permission) {
-                        updatePushPermissionButton();
-                        if (permission === 'granted') {
-                            showToast('ফোন নোটিফিকেশন চালু হয়েছে!');
-                            sendSystemNotification('সাথী ট্র্যাক চালু হয়েছে', 'এখন থেকে চেক-ইন, মেসেজ ও রেড অ্যালার্ম নোটিফিকেশন বারে পাবেন।', false);
-                        }
-                    }).catch(function() {});
-                }
-            } catch (e) {
-                showToast('প্রিভিউ মোডে সিস্টেম নোটিফিকেশন সীমিত হতে পারে।', 'info');
-            }
-        }
-
-        function sendSystemNotification(title, body, isAlarm) {
-            try {
-                if (!('Notification' in window) || Notification.permission !== 'granted') return;
-                const n = new Notification(String(title || 'সাথী ট্র্যাক'), {
-                    body: String(body || ''),
-                    vibrate: isAlarm ? [200, 100, 200, 100, 400] : [120, 60, 120],
-                    requireInteraction: Boolean(isAlarm)
-                });
-                n.onclick = function() {
-                    try { window.focus(); n.close(); } catch (e) {}
-                };
-            } catch (e) {}
-        }
-
-        function showOverScreenBanner(title, body, isAlarm) {
-            const banner = document.getElementById('overScreenBanner');
-            if (!banner) return;
-            if (overScreenTimer) { clearTimeout(overScreenTimer); overScreenTimer = null; }
-            overScreenIsAlarm = Boolean(isAlarm);
-            document.getElementById('overScreenTitle').textContent = title || 'নতুন নোটিফিকেশন';
-            document.getElementById('overScreenBody').textContent = body || '';
-            document.getElementById('overScreenTime').textContent = formatTime(Date.now());
-            const iconWrap = document.getElementById('overScreenIconWrap');
-            const icon = document.getElementById('overScreenIcon');
-            const actionBtn = document.getElementById('overScreenActionBtn');
-
-            if (overScreenIsAlarm) {
-                banner.className = 'fixed top-3 left-1/2 -translate-x-1/2 translate-y-0 opacity-100 pointer-events-auto z-[9999] w-[94%] max-w-lg rounded-2xl p-3.5 sm:p-4 shadow-2xl border-2 border-yellow-400 red-alarm-bg text-white backdrop-blur-md';
-                iconWrap.className = 'w-10 h-10 rounded-xl bg-red-600 text-yellow-300 flex items-center justify-center shrink-0 shadow-lg rec-pulse border border-yellow-400';
-                icon.setAttribute('data-lucide', 'siren');
-                actionBtn.textContent = 'অ্যালার্ম বন্ধ করুন';
-                actionBtn.className = 'px-3 py-1 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black text-[11px] font-extrabold transition';
-            } else {
-                banner.className = 'fixed top-3 left-1/2 -translate-x-1/2 translate-y-0 opacity-100 pointer-events-auto z-[9999] w-[94%] max-w-lg rounded-2xl p-3.5 sm:p-4 shadow-2xl border-2 border-yellow-400 bg-black/95 text-white backdrop-blur-md';
-                iconWrap.className = 'w-10 h-10 rounded-xl bg-pink-500 text-white flex items-center justify-center shrink-0 shadow-lg';
-                icon.setAttribute('data-lucide', 'bell-ring');
-                actionBtn.textContent = 'দেখুন';
-                actionBtn.className = 'px-3 py-1 rounded-lg bg-pink-500 hover:bg-pink-600 text-white text-[11px] font-bold transition';
-                overScreenTimer = setTimeout(hideOverScreenBanner, 6000);
-            }
-            safeRefreshIcons();
-        }
-
-        function hideOverScreenBanner() {
-            const banner = document.getElementById('overScreenBanner');
-            if (!banner) return;
-            if (overScreenTimer) { clearTimeout(overScreenTimer); overScreenTimer = null; }
-            banner.className = 'fixed top-3 left-1/2 -translate-x-1/2 -translate-y-44 opacity-0 pointer-events-none z-[9999] w-[94%] max-w-lg rounded-2xl p-3.5 sm:p-4 shadow-2xl border-2 border-yellow-400 bg-black/95 text-white backdrop-blur-md';
-        }
-
-        function handleOverScreenAction() {
-            if (overScreenIsAlarm) dismissRedAlarm();
-            else {
-                hideOverScreenBanner();
-                if (currentRole && currentTab !== 'main') switchTab('main');
-            }
-        }
-
-        function triggerAllNotifications(title, body, isAlarm, evtData) {
-            if (!isAlarm) {
-                if (evtData && currentRole === 'wife') showWifePopupNotification(evtData);
-                else showToast((title ? title + ': ' : '') + (body || ''), 'info');
-                playNotificationSound();
-            }
-            showOverScreenBanner(title, body, isAlarm);
-            sendSystemNotification(title, body, isAlarm);
-        }
-
-        function testAllNotifications() {
-            const body = 'ইন-অ্যাপ পপআপ, ওভার-স্ক্রিন ব্যানার ও ফোন নোটিফিকেশন বার সফলভাবে কাজ করছে!';
-            addActivityLog('message', 'নোটিফিকেশন টেস্ট', body, currentRole || 'system');
-            triggerAllNotifications('সাথী ট্র্যাক — টেস্ট নোটিফিকেশন', body, false, null);
-        }
-
-        function showWifePopupNotification(evt) {
-            if (!evt || currentRole !== 'wife') return;
-            const modal = document.getElementById('wifePopupModal');
-            if (!modal) return;
-            const isCheckIn = evt.type === 'checkin';
-            document.getElementById('wifePopupBadge').textContent = isCheckIn ? 'নতুন চেক-ইন' : 'চেক-আউট';
-            document.getElementById('wifePopupBadge').className = isCheckIn
-                ? 'inline-block text-[11px] font-bold px-3 py-1 rounded-full bg-pink-500 text-white mb-2'
-                : 'inline-block text-[11px] font-bold px-3 py-1 rounded-full bg-yellow-400 text-black mb-2';
-            document.getElementById('wifePopupTitle').textContent = isCheckIn
-                ? 'স্বামী নতুন স্থানে চেক-ইন করেছেন'
-                : 'স্বামী স্থান থেকে চেক-আউট করেছেন';
-            document.getElementById('wifePopupDetail').textContent = evt.place || '';
-            document.getElementById('wifePopupTime').textContent = formatTime(evt.time);
-            document.getElementById('wifePopupMethod').textContent = evt.method || '--';
-            modal.classList.remove('hidden');
-            safeRefreshIcons();
-        }
-
-        function closeWifePopup() {
-            const modal = document.getElementById('wifePopupModal');
-            if (modal) modal.classList.add('hidden');
-        }
-
-        function triggerRedAlarm(key, title, message, meta) {
-            if (activeAlarmKey === key) return;
-            activeAlarmKey = key;
-            document.getElementById('redAlarmTitle').textContent = title || 'জরুরি সতর্কতা!';
-            document.getElementById('redAlarmMessage').textContent = message || '';
-            document.getElementById('redAlarmMeta').textContent = meta || '';
-            document.getElementById('redAlarmModal').classList.remove('hidden');
-            startRedAlarmSound();
-            triggerAllNotifications(title || 'জরুরি রেড অ্যালার্ম!', message || '', true, null);
-            addActivityLog('alarm', 'রেড অ্যালার্ম চালু হয়েছে', message, currentRole || 'system');
-            safeRefreshIcons();
-        }
-
-        function dismissRedAlarm() {
-            if (activeAlarmKey) dismissedAlarms[activeAlarmKey] = true;
-            document.getElementById('redAlarmModal').classList.add('hidden');
-            hideOverScreenBanner();
-            stopRedAlarmSound();
-            addActivityLog('alarm', 'রেড অ্যালার্ম বন্ধ করা হয়েছে', 'ব্যবহারকারী অ্যালার্ম ডিসমিস করেছেন', currentRole || 'system');
-            activeAlarmKey = null;
-            showToast('রেড অ্যালার্ম বন্ধ করা হয়েছে।', 'info');
-        }
-
-        function testRedAlarm() {
-            triggerRedAlarm(
-                'test-' + Date.now(),
-                'টেস্ট রেড অ্যালার্ম',
-                'টিউশনে ১.৫ ঘণ্টা বা ব্যাংকে ৪:৩০ পার হলে এভাবেই উভয়ের ফোনে রেড অ্যালার্ম বাজবে!',
-                'সময়: ' + formatTime(Date.now())
-            );
-        }
-
-        function checkAlarmConditions() {
-            const active = appState.activeSession;
-            if (!active) return;
-            const place = String(active.place || '').toLowerCase();
-            const now = Date.now();
-            const elapsedMs = Math.max(0, now - (active.checkInTime || now));
-
-            const isTuition = place.indexOf('টিউশন') !== -1 || place.indexOf('tuition') !== -1;
-            const tuitionKey = active.id + '_tuition_90m';
-            if (isTuition && elapsedMs >= 5400000 && !dismissedAlarms[tuitionKey]) {
-                triggerRedAlarm(
-                    tuitionKey,
-                    'টিউশন সময়সীমা অতিক্রম!',
-                    'সতর্কতা! টিউশনে ১.৫ ঘণ্টার (৯০ মিনিট) বেশি সময় পার হয়েছে!',
-                    'স্থান: ' + active.place + ' • অবস্থানকাল: ' + formatDurationBangla(elapsedMs)
-                );
-                return;
-            }
-
-            const isBank = place.indexOf('ব্যাংক') !== -1 || place.indexOf('bank') !== -1;
-            const d = new Date(now);
-            const minsNow = d.getHours() * 60 + d.getMinutes();
-            const bankKey = active.id + '_bank_1630';
-            if (isBank && minsNow >= (16 * 60 + 30) && !dismissedAlarms[bankKey]) {
-                triggerRedAlarm(
-                    bankKey,
-                    'ব্যাংক সময়সীমা সতর্কতা!',
-                    'সতর্কতা! ব্যাংকে থাকা অবস্থায় বিকেল ৪:৩০ পার হয়ে গেছে!',
-                    'স্থান: ' + active.place + ' • বর্তমান সময়: ' + formatTime(now)
-                );
-            }
-        }
-
-        // ================= LOGIN & NAVIGATION =================
-        function selectRoleForLogin(role) {
-            pendingLoginRole = role;
-            document.getElementById('roleSelectBox').classList.add('hidden');
-            document.getElementById('loginFormBox').classList.remove('hidden');
-            document.getElementById('loginError').classList.add('hidden');
-            const pill = document.getElementById('loginRolePill');
-            if (role === 'husband') {
-                pill.textContent = 'স্বামী';
-                pill.className = 'text-xs font-bold px-3 py-1 rounded-full bg-pink-500 text-white';
-                document.getElementById('loginUsername').value = appState.credentials.husband.user;
-            } else {
-                pill.textContent = 'স্ত্রী';
-                pill.className = 'text-xs font-bold px-3 py-1 rounded-full bg-yellow-400 text-black';
-                document.getElementById('loginUsername').value = appState.credentials.wife.user;
-            }
-            document.getElementById('loginPassword').value = '';
-            document.getElementById('loginPassword').focus();
-        }
-
-        function cancelRoleLogin() {
-            pendingLoginRole = null;
-            document.getElementById('loginFormBox').classList.add('hidden');
-            document.getElementById('roleSelectBox').classList.remove('hidden');
-        }
-
-        function handleLoginSubmit(event) {
-            if (event) event.preventDefault();
-            if (!pendingLoginRole) return;
-            const user = document.getElementById('loginUsername').value.trim();
-            const pass = document.getElementById('loginPassword').value.trim();
-            const expected = appState.credentials[pendingLoginRole];
-            if (user === expected.user && pass === expected.pass) {
-                loginAs(pendingLoginRole);
-            } else {
-                document.getElementById('loginError').classList.remove('hidden');
-            }
-        }
-
-        function loginAs(role) {
-            currentRole = role;
-            document.getElementById('loginScreen').classList.add('hidden');
-            document.getElementById('dashboardWrapper').classList.remove('hidden');
-            const badge = document.getElementById('roleBadge');
-            if (role === 'husband') {
-                badge.textContent = 'স্বামী';
-                badge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-pink-500 text-white';
-            } else {
-                badge.textContent = 'স্ত্রী';
-                badge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-yellow-400 text-black';
-            }
-            switchTab('main');
-            renderAll();
-            startLiveTimer();
-            addActivityLog('login', 'পোর্টালে লগইন', (role === 'husband' ? 'স্বামী' : 'স্ত্রী') + ' সফলভাবে লগইন করেছেন', role);
-            showToast(role === 'husband' ? 'স্বামী প্রোফাইলে লগইন হয়েছে' : 'স্ত্রী লাইভ মনিটরে লগইন হয়েছে', 'info');
-        }
-
-        function logout() {
-            currentRole = null;
-            if (timerInterval) clearInterval(timerInterval);
-            stopAutoGPS(true);
-            stopRedAlarmSound();
-            document.getElementById('dashboardWrapper').classList.add('hidden');
-            document.getElementById('loginScreen').classList.remove('hidden');
-            cancelRoleLogin();
-        }
-
-        function switchTab(tab) {
-            currentTab = tab;
-            const activeCls = 'px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold glow-btn-pink transition flex items-center gap-1.5';
-            const idleCls = 'px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold theme-chip hover:border-pink-500 transition flex items-center gap-1.5';
-            document.getElementById('tabMainBtn').className = tab === 'main' ? activeCls : idleCls;
-            document.getElementById('tabActivityBtn').className = tab === 'activity' ? activeCls : idleCls;
-            document.getElementById('tabGithubBtn').className = tab === 'github' ? activeCls : idleCls;
-
-            document.getElementById('husbandView').classList.add('hidden');
-            document.getElementById('wifeView').classList.add('hidden');
-            document.getElementById('activityView').classList.add('hidden');
-            document.getElementById('githubView').classList.add('hidden');
-
-            if (tab === 'main') {
-                if (currentRole === 'husband') document.getElementById('husbandView').classList.remove('hidden');
-                else document.getElementById('wifeView').classList.remove('hidden');
-            } else if (tab === 'activity') {
-                document.getElementById('activityView').classList.remove('hidden');
-                renderActivityLogs();
-            } else {
-                document.getElementById('githubView').classList.remove('hidden');
-                loadGithubForm();
-                updateJsonPreview();
-            }
-            safeRefreshIcons();
-        }
-
-        // ================= HUSBAND CHECK-IN LOGIC =================
-        function setPlace(name) {
-            document.getElementById('placeInput').value = name;
-            const preset = {
-                'অফিস': '23.7330° N, 90.4172° E',
-                'বাসা': '23.8759° N, 90.3795° E',
-                'বাজার': '23.8680° N, 90.3820° E',
-                'জিম': '23.7925° N, 90.4078° E',
-                'রেস্টুরেন্ট': '23.7461° N, 90.3742° E',
-                'বন্ধুর বাসা': '23.7516° N, 90.3910° E',
-                'টিউশন': '23.7490° N, 90.3875° E',
-                'ব্যাংক': '23.7298° N, 90.4178° E'
-            };
-            document.getElementById('coordsInput').value = preset[name] || '23.8103° N, 90.4125° E';
-            showToast('স্থান নির্বাচিত: ' + name, 'info');
-        }
-
-        function detectGPSLocation() {
-            if (!navigator.geolocation) {
-                showToast('ব্রাউজারে GPS সাপোর্ট নেই', 'error');
-                return;
-            }
-            showToast('লোকেশন শনাক্ত করা হচ্ছে...', 'info');
-            try {
-                navigator.geolocation.getCurrentPosition(
-                    function(pos) {
-                        applyLiveGpsPosition(pos, true);
-                        showToast('বর্তমান GPS লোকেশন যুক্ত হয়েছে!');
-                    },
-                    function() {
-                        showToast('লোকেশন অনুমতি পাওয়া যায়নি, ডিফল্ট স্থানাঙ্ক ব্যবহৃত হচ্ছে।', 'error');
-                    },
-                    { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
-                );
-            } catch (e) {
-                showToast('GPS লোকেশন নিতে সমস্যা হয়েছে।', 'error');
-            }
-        }
-
-        function calcDistanceMeters(lat1, lng1, lat2, lng2) {
-            if (lat1 === null || lng1 === null || lat2 === null || lng2 === null) return Infinity;
-            const R = 6371000;
-            const dLat = (lat2 - lat1) * Math.PI / 180;
-            const dLng = (lng2 - lng1) * Math.PI / 180;
-            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
-                + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180)
-                * Math.sin(dLng / 2) * Math.sin(dLng / 2);
-            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        }
-
-        function applyLiveGpsPosition(pos, forceSync) {
-            if (!pos || !pos.coords) return;
-            const lat = Number(pos.coords.latitude.toFixed(6));
-            const lng = Number(pos.coords.longitude.toFixed(6));
-            const acc = Math.round(pos.coords.accuracy || 0);
-            const coordsStr = lat.toFixed(4) + '° N, ' + lng.toFixed(4) + '° E';
-            const now = Date.now();
-
-            const coordsEl = document.getElementById('coordsInput');
-            if (coordsEl) coordsEl.value = coordsStr;
-
-            const statusBar = document.getElementById('liveGpsStatusBar');
-            const accEl = document.getElementById('liveGpsAccuracy');
-            const updEl = document.getElementById('liveGpsLastUpdate');
-            if (statusBar) statusBar.classList.remove('hidden');
-            if (accEl) accEl.textContent = 'অ্যাকুরেসি: ±' + acc + ' মিটার';
-            if (updEl) updEl.textContent = 'সর্বশেষ GPS আপডেট: ' + formatTime(now);
-
-            const movedMeters = calcDistanceMeters(lastLiveLat, lastLiveLng, lat, lng);
-            const elapsed = now - lastGpsSyncAt;
-            lastLiveLat = lat;
-            lastLiveLng = lng;
-
-            if (appState.activeSession) {
-                appState.activeSession.lat = lat;
-                appState.activeSession.lng = lng;
-                appState.activeSession.coords = coordsStr;
-                appState.activeSession.lastGpsUpdate = now;
-
-                const hMaps = document.getElementById('husbandMapsLink');
-                if (hMaps) hMaps.href = getMapsUrl(lat, lng, coordsStr);
-
-                if (forceSync || movedMeters >= 20 || elapsed >= 30000) {
-                    lastGpsSyncAt = now;
-                    saveState(true);
-                    renderHusbandUI();
-                    renderWifeUI();
-                }
-            }
-        }
-
-        function updateAutoGpsButtonUI(active) {
-            const btn = document.getElementById('autoGpsToggle');
-            const dot = document.getElementById('autoGpsDot');
-            const lbl = document.getElementById('autoGpsLabel');
-            if (!btn || !dot || !lbl) return;
-            if (active) {
-                btn.className = 'text-xs font-bold px-3 py-1.5 rounded-xl bg-pink-600 text-white border border-yellow-400 flex items-center gap-1.5 transition shadow-md shadow-pink-500/30';
-                dot.className = 'w-2 h-2 rounded-full bg-yellow-400 animate-pulse';
-                lbl.textContent = 'অটো লাইভ ট্র্যাকিং: চালু';
-            } else {
-                btn.className = 'text-xs font-bold px-3 py-1.5 rounded-xl bg-black text-zinc-200 border border-pink-500/40 hover:border-yellow-400 flex items-center gap-1.5 transition';
-                dot.className = 'w-2 h-2 rounded-full bg-zinc-400';
-                lbl.textContent = 'অটো লাইভ ট্র্যাকিং: বন্ধ';
-            }
-        }
-
-        function startAutoGPS() {
-            if (!navigator.geolocation) {
-                showToast('এই ব্রাউজারে অটো GPS সাপোর্ট নেই।', 'error');
-                return;
-            }
-            if (!appState.consentEnabled) {
-                showToast('প্রথমে লাইভ লোকেশন শেয়ারিং সম্মতি চালু করুন।', 'error');
-                return;
-            }
-            if (gpsWatchId !== null) return;
-            try {
-                gpsWatchId = navigator.geolocation.watchPosition(
-                    function(pos) {
-                        applyLiveGpsPosition(pos, false);
-                    },
-                    function() {
-                        showToast('অটো GPS সিগন্যাল পাওয়া যায়নি। লোকেশন অনুমতি চেক করুন।', 'error');
-                        stopAutoGPS(true);
-                    },
-                    { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
-                );
-                updateAutoGpsButtonUI(true);
-                showToast('অটো লাইভ GPS ট্র্যাকিং চালু হয়েছে!');
-            } catch (e) {
-                gpsWatchId = null;
-                updateAutoGpsButtonUI(false);
-                showToast('অটো GPS চালু করতে সমস্যা হয়েছে।', 'error');
-            }
-        }
-
-        function stopAutoGPS(silent) {
-            if (gpsWatchId !== null) {
-                try {
-                    navigator.geolocation.clearWatch(gpsWatchId);
-                } catch (e) {}
-                gpsWatchId = null;
-            }
-            updateAutoGpsButtonUI(false);
-            if (!silent) showToast('অটো লাইভ GPS ট্র্যাকিং বন্ধ করা হয়েছে।', 'info');
-        }
-
-        function toggleAutoGPS() {
-            if (gpsWatchId !== null) stopAutoGPS(false);
-            else startAutoGPS();
-        }
-
-        function handleCheckInPhotoUpload(event) {
-            const file = event && event.target && event.target.files ? event.target.files[0] : null;
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                uploadedCheckInPhoto = e.target.result;
-                const img = document.getElementById('photoPreview');
-                img.src = uploadedCheckInPhoto;
-                img.classList.remove('hidden');
-                document.getElementById('photoPlaceholderIcon').classList.add('hidden');
-                showToast('চেক-ইন ছবি সংযুক্ত হয়েছে!');
-            };
-            reader.readAsDataURL(file);
-        }
-
-        function clearCheckInPhoto() {
-            uploadedCheckInPhoto = null;
-            const img = document.getElementById('photoPreview');
-            img.src = '';
-            img.classList.add('hidden');
-            document.getElementById('photoPlaceholderIcon').classList.remove('hidden');
-        }
-
-        function toggleConsent(checked) {
-            appState.consentEnabled = Boolean(checked);
-            if (!appState.consentEnabled) stopAutoGPS(true);
-            addActivityLog('consent', 'লোকেশন শেয়ারিং সম্মতি', checked ? 'চালু করা হয়েছে' : 'সাময়িকভাবে বন্ধ করা হয়েছে', currentRole || 'husband');
-            saveState(true);
-            showToast(checked ? 'লাইভ লোকেশন শেয়ারিং চালু হয়েছে' : 'লাইভ লোকেশন শেয়ারিং বন্ধ হয়েছে', 'info');
-        }
-
-        function startFingerprintScan(e) {
-            if (e) e.preventDefault();
-            const btn = document.getElementById('fingerprintBtn');
-            const hint = document.getElementById('fingerprintHint');
-            btn.classList.add('scanning');
-            hint.textContent = 'স্ক্যান হচ্ছে... আঙুল ধরে রাখুন';
-            scanTimeout = setTimeout(function() {
-                btn.classList.remove('scanning');
-                hint.textContent = 'ফিঙ্গারপ্রিন্ট যাচাই সম্পন্ন!';
-                try { if (navigator.vibrate) navigator.vibrate([40, 30, 60]); } catch (err) {}
-                performAction('ফিঙ্গারপ্রিন্ট');
-                setTimeout(function() {
-                    hint.textContent = 'ফিঙ্গারপ্রিন্ট স্ক্যান করতে চেপে ধরুন (১ সেকেন্ড)';
-                }, 1500);
-            }, 950);
-        }
-
-        function cancelFingerprintScan() {
-            const btn = document.getElementById('fingerprintBtn');
-            const hint = document.getElementById('fingerprintHint');
-            btn.classList.remove('scanning');
-            if (scanTimeout) {
-                clearTimeout(scanTimeout);
-                scanTimeout = null;
-                hint.textContent = 'ফিঙ্গারপ্রিন্ট স্ক্যান করতে চেপে ধরুন (১ সেকেন্ড)';
-            }
-        }
-
-        function performAction(method) {
-            if (!appState.consentEnabled) {
-                showToast('প্রথমে লোকেশন শেয়ারিং সম্মতি চালু করুন!', 'error');
-                return;
-            }
-            const now = Date.now();
-            if (appState.activeSession) {
-                const closedLog = {
-                    id: 'log-' + now,
-                    place: appState.activeSession.place,
-                    coords: appState.activeSession.coords,
-                    lat: appState.activeSession.lat,
-                    lng: appState.activeSession.lng,
-                    checkInTime: appState.activeSession.checkInTime,
-                    checkOutTime: now,
-                    durationMs: now - appState.activeSession.checkInTime,
-                    method: method,
-                    photo: appState.activeSession.photo
-                };
-                appState.logs.unshift(closedLog);
-                appState.activeSession = null;
-                appState.lastEvent = { id: 'evt-' + now, type: 'checkout', place: closedLog.place, method: method, time: now };
-                appState.github.lastSync = new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
-                addActivityLog('checkout', 'চেক-আউট সম্পন্ন', closedLog.place + ' • পদ্ধতি: ' + method, 'husband');
-                saveState(true);
-                renderAll();
-                triggerAllNotifications('চেক-আউট সম্পন্ন', closedLog.place + ' • পদ্ধতি: ' + method, false, appState.lastEvent);
-            } else {
-                const place = document.getElementById('placeInput').value.trim() || 'অজানা স্থান';
-                const coords = document.getElementById('coordsInput').value.trim() || '23.8103° N, 90.4125° E';
-                const nums = coords.match(/-?\d+(\.\d+)?/g);
-                const lat = nums && nums.length >= 2 ? parseFloat(nums[0]) : 23.8103;
-                const lng = nums && nums.length >= 2 ? parseFloat(nums[1]) : 90.4125;
-                const fallbackPhoto = 'https://placehold.co/400x300/831843/facc15?text=' + encodeURIComponent(place);
-
-                appState.activeSession = {
-                    id: 'sess-' + now,
-                    place: place,
-                    coords: coords,
-                    lat: lat,
-                    lng: lng,
-                    checkInTime: now,
-                    method: method,
-                    photo: uploadedCheckInPhoto || fallbackPhoto
-                };
-                appState.lastEvent = { id: 'evt-' + now, type: 'checkin', place: place, method: method, time: now };
-                appState.github.lastSync = new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
-                addActivityLog('checkin', 'চেক-ইন সম্পন্ন', place + ' • পদ্ধতি: ' + method, 'husband');
-                saveState(true);
-                renderAll();
-                triggerAllNotifications('নতুন চেক-ইন', place + ' • পদ্ধতি: ' + method, false, appState.lastEvent);
-            }
-        }
-
-        // ================= MESSAGES & VOICE =================
-        function setReplyTarget(msgId) {
-            const found = appState.messages.find(function(m) { return m.id === msgId; });
-            if (!found) return;
-            replyTarget = { id: found.id, sender: found.sender, text: found.text.slice(0, 60) };
-            ['husband', 'wife'].forEach(function(role) {
-                const b = document.getElementById(role + 'ReplyBanner');
-                const t = document.getElementById(role + 'ReplyText');
-                if (b && t) {
-                    b.classList.remove('hidden');
-                    t.textContent = 'রিপ্লাই: "' + replyTarget.text + '"';
-                }
-            });
-        }
-
-        function clearReplyTarget() {
-            replyTarget = null;
-            ['husband', 'wife'].forEach(function(role) {
-                const b = document.getElementById(role + 'ReplyBanner');
-                if (b) b.classList.add('hidden');
-            });
-        }
-
-        function sendTextMessage(event, sender) {
-            if (event) event.preventDefault();
-            const input = document.getElementById(sender + 'MessageInput');
-            if (!input) return;
-            const text = input.value.trim();
-            if (!text) return;
-            appState.messages.push({
-                id: 'msg-' + Date.now(),
-                sender: sender,
-                type: 'text',
-                text: text,
-                time: Date.now(),
-                replyTo: replyTarget ? { id: replyTarget.id, sender: replyTarget.sender, text: replyTarget.text } : null
-            });
-            input.value = '';
-            clearReplyTarget();
-            addActivityLog('message', 'নতুন মেসেজ', (sender === 'husband' ? 'স্বামী: ' : 'স্ত্রী: ') + text, sender);
-            saveState(true);
-            renderMessages();
-            triggerAllNotifications((sender === 'husband' ? 'স্বামীর' : 'স্ত্রীর') + ' নতুন মেসেজ', text, false, null);
-        }
-
-        function toggleVoiceRecording(role) {
-            if (mediaRecorder && mediaRecorder.state === 'recording') {
-                stopVoiceRecording(true);
-                return;
-            }
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                showToast('এই ব্রাউজারে মাইক্রোফোন সাপোর্ট নেই।', 'error');
-                return;
-            }
-            navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream) {
-                try {
-                    recordingRole = role;
-                    voiceChunks = [];
-                    recSeconds = 0;
-                    mediaRecorder = new MediaRecorder(stream);
-                    mediaRecorder.ondataavailable = function(e) {
-                        if (e.data && e.data.size > 0) voiceChunks.push(e.data);
-                    };
-                    mediaRecorder.onstop = function() {
-                        stream.getTracks().forEach(function(t) { t.stop(); });
-                    };
-                    mediaRecorder.start();
-                    document.getElementById(role + 'RecBar').classList.remove('hidden');
-                    document.getElementById(role + 'RecTimer').textContent = '00:00';
-                    recTimerInterval = setInterval(function() {
-                        recSeconds++;
-                        const mm = String(Math.floor(recSeconds / 60)).padStart(2, '0');
-                        const ss = String(recSeconds % 60).padStart(2, '0');
-                        const el = document.getElementById(role + 'RecTimer');
-                        if (el) el.textContent = mm + ':' + ss;
-                    }, 1000);
-                } catch (err) {
-                    showToast('ভয়েস রেকর্ডিং শুরু করা যায়নি।', 'error');
-                }
-            }).catch(function() {
-                showToast('মাইক্রোফোন অনুমতি পাওয়া যায়নি।', 'error');
-            });
-        }
-
-        function stopVoiceRecording(shouldSend) {
-            if (recTimerInterval) { clearInterval(recTimerInterval); recTimerInterval = null; }
-            const role = recordingRole || 'husband';
-            const bar = document.getElementById(role + 'RecBar');
-            if (bar) bar.classList.add('hidden');
-            if (!mediaRecorder) return;
-            const recorder = mediaRecorder;
-            const durText = formatDurationHMS(recSeconds * 1000).slice(3);
-            recorder.onstop = function() {
-                try { recorder.stream.getTracks().forEach(function(t) { t.stop(); }); } catch (e) {}
-                if (!shouldSend || !voiceChunks.length) return;
-                const blob = new Blob(voiceChunks, { type: 'audio/webm' });
-                const reader = new FileReader();
-                reader.onloadend = function() {
-                    appState.messages.push({
-                        id: 'msg-' + Date.now(),
-                        sender: role,
-                        type: 'voice',
-                        text: 'ভয়েস নোট (' + durText + ')',
-                        audioUrl: reader.result,
-                        time: Date.now(),
-                        replyTo: replyTarget ? { id: replyTarget.id, sender: replyTarget.sender, text: replyTarget.text } : null
-                    });
-                    clearReplyTarget();
-                    addActivityLog('message', 'নতুন ভয়েস নোট', (role === 'husband' ? 'স্বামী' : 'স্ত্রী') + ' ভয়েস নোট পাঠিয়েছেন (' + durText + ')', role);
-                    saveState(true);
-                    renderMessages();
-                    triggerAllNotifications('নতুন ভয়েস নোট', (role === 'husband' ? 'স্বামী' : 'স্ত্রী') + ' ভয়েস নোট পাঠিয়েছেন (' + durText + ')', false, null);
-                };
-                reader.readAsDataURL(blob);
-            };
-            try { recorder.stop(); } catch (e) {}
-            mediaRecorder = null;
-        }
-
-        function renderMessages() {
-            ['husband', 'wife'].forEach(function(viewRole) {
-                const container = document.getElementById(viewRole + 'MessageList');
-                if (!container) return;
-                const msgs = Array.isArray(appState.messages) ? appState.messages : [];
-                if (!msgs.length) {
-                    container.innerHTML = '<div class="text-center py-6 text-xs theme-muted">এখনো কোনো মেসেজ নেই।</div>';
-                    return;
-                }
-                container.innerHTML = msgs.map(function(m) {
-                    const isMine = m.sender === viewRole;
-                    const rowCls = isMine ? 'flex-row-reverse' : 'flex-row';
-                    const alignCls = isMine ? 'items-end' : 'items-start';
-                    const avatarSrc = getProfilePhoto(m.sender);
-                    const ringCls = m.sender === 'wife' ? 'ring-yellow-400' : 'ring-pink-500';
-                    const bubbleCls = isMine
-                        ? 'bg-pink-600 text-white rounded-2xl rounded-tr-sm'
-                        : 'bg-black text-yellow-300 border border-yellow-400/35 rounded-2xl rounded-tl-sm';
-                    const replyHtml = m.replyTo
-                        ? '<div class="mb-1.5 px-2 py-1 rounded-lg bg-black/30 border-l-2 border-yellow-400 text-[11px] opacity-90">' + escapeHtml(m.replyTo.text) + '</div>'
-                        : '';
-                    const contentHtml = m.type === 'voice' && m.audioUrl
-                        ? '<div class="space-y-1"><div class="text-xs font-semibold">🎤 ' + escapeHtml(m.text) + '</div><audio controls class="h-8 max-w-[210px]" src="' + m.audioUrl + '"></audio></div>'
-                        : '<p class="text-sm leading-relaxed">' + escapeHtml(m.text) + '</p>';
-                    return '<div class="flex ' + rowCls + ' items-end gap-2">'
-                        + '<img src="' + avatarSrc + '" alt="' + escapeHtml(m.sender) + '" class="w-7 h-7 rounded-full object-cover ring-2 ' + ringCls + ' shrink-0 mb-0.5">'
-                        + '<div class="flex flex-col ' + alignCls + ' max-w-[78%]">'
-                        + '<div class="px-3.5 py-2.5 ' + bubbleCls + ' shadow-sm">'
-                        + replyHtml + contentHtml
-                        + '<div class="flex items-center justify-between gap-3 mt-1.5 text-[10px] opacity-80">'
-                        + '<span>' + formatTime(m.time) + '</span>'
-                        + '<button type="button" onclick="setReplyTarget(\'' + m.id + '\')" class="underline font-bold">রিপ্লাই</button>'
-                        + '</div></div></div></div>';
-                }).join('');
-                container.scrollTop = container.scrollHeight;
-            });
-        }
-
-        // ================= TIME REPORT =================
-        function setReportPeriod(period) {
-            currentReportPeriod = period;
-            const activeCls = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-pink-500 text-white transition';
-            const idleCls = 'px-2.5 py-1 rounded-lg text-[11px] font-bold text-zinc-300 hover:text-yellow-400 transition';
-            document.getElementById('repBtnDaily').className = period === 'daily' ? activeCls : idleCls;
-            document.getElementById('repBtnWeekly').className = period === 'weekly' ? activeCls : idleCls;
-            document.getElementById('repBtnMonthly').className = period === 'monthly' ? activeCls : idleCls;
-            renderTimeReport();
-        }
-
-        function renderTimeReport() {
-            const now = Date.now();
-            let windowMs = 24 * 60 * 60 * 1000;
-            let label = 'দৈনিক সারসংক্ষেপ (আজ)';
-            if (currentReportPeriod === 'weekly') {
-                windowMs = 7 * 24 * 60 * 60 * 1000;
-                label = 'সাপ্তাহিক সারসংক্ষেপ (৭ দিন)';
-            } else if (currentReportPeriod === 'monthly') {
-                windowMs = 30 * 24 * 60 * 60 * 1000;
-                label = 'মাসিক সারসংক্ষেপ (৩০ দিন)';
-            }
-            const cutoff = now - windowMs;
-            let familyMs = 0;
-            let otherMs = 0;
-            let visits = 0;
-            const isFam = function(p) {
-                const s = String(p || '').toLowerCase();
-                return s.indexOf('বাসা') !== -1 || s.indexOf('home') !== -1 || s.indexOf('পরিবার') !== -1;
-            };
-            appState.logs.forEach(function(l) {
-                if ((l.checkInTime || 0) >= cutoff) {
-                    visits++;
-                    if (isFam(l.place)) familyMs += (l.durationMs || 0);
-                    else otherMs += (l.durationMs || 0);
-                }
-            });
-            if (appState.activeSession && (appState.activeSession.checkInTime || 0) >= cutoff) {
-                visits++;
-                const dur = Math.max(0, now - appState.activeSession.checkInTime);
-                if (isFam(appState.activeSession.place)) familyMs += dur;
-                else otherMs += dur;
-            }
-            const total = Math.max(1, familyMs + otherMs);
-            const famPct = Math.round((familyMs / total) * 100);
-            const othPct = 100 - famPct;
-            document.getElementById('repFamilyTime').textContent = formatDurationBangla(familyMs);
-            document.getElementById('repOtherTime').textContent = formatDurationBangla(otherMs);
-            document.getElementById('repFamilyBar').style.width = (familyMs + otherMs === 0 ? 0 : famPct) + '%';
-            document.getElementById('repOtherBar').style.width = (familyMs + otherMs === 0 ? 0 : othPct) + '%';
-            document.getElementById('repSummaryLabel').textContent = label;
-            document.getElementById('repVisitsBadge').textContent = visits + ' টি ভিজিট';
-        }
-
-        // ================= ACTIVITY LOG =================
-        function addActivityLog(type, title, detail, actor) {
-            if (!Array.isArray(appState.activityLogs)) appState.activityLogs = [];
-            appState.activityLogs.unshift({
-                id: 'act-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
-                type: type || 'message',
-                title: title || 'অ্যাক্টিভিটি',
-                detail: detail || '',
-                actor: actor || currentRole || 'system',
-                timestamp: Date.now()
-            });
-            if (appState.activityLogs.length > 200) appState.activityLogs = appState.activityLogs.slice(0, 200);
-            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
-            if (currentTab === 'activity') renderActivityLogs();
-        }
-
-        function clearActivityLogs() {
-            appState.activityLogs = [];
-            saveState(true);
-            renderActivityLogs();
-            showToast('অ্যাক্টিভিটি লগ ক্লিয়ার করা হয়েছে।', 'info');
-        }
-
-        function renderActivityLogs() {
-            const container = document.getElementById('activityLogList');
-            if (!container) return;
-            const logs = Array.isArray(appState.activityLogs) ? appState.activityLogs : [];
-            if (!logs.length) {
-                container.innerHTML = '<div class="text-center py-8 text-sm theme-muted">এখনো কোনো অ্যাক্টিভিটি লগ নেই।</div>';
-                return;
-            }
-            container.innerHTML = logs.map(function(entry) {
-                let badgeCls = 'bg-zinc-600 text-white';
-                let typeLabel = 'মেসেজ';
-                if (entry.type === 'checkin') { badgeCls = 'bg-pink-500 text-white'; typeLabel = 'চেক-ইন'; }
-                else if (entry.type === 'checkout') { badgeCls = 'bg-yellow-400 text-black'; typeLabel = 'চেক-আউট'; }
-                else if (entry.type === 'sync') { badgeCls = 'bg-yellow-400 text-black'; typeLabel = 'সিঙ্ক'; }
-                else if (entry.type === 'alarm') { badgeCls = 'bg-red-600 text-white'; typeLabel = 'অ্যালার্ম'; }
-                else if (entry.type === 'login') { badgeCls = 'bg-black text-yellow-400 border border-yellow-400/40'; typeLabel = 'লগইন'; }
-                else if (entry.type === 'consent') { badgeCls = 'bg-pink-600 text-white'; typeLabel = 'সম্মতি'; }
-                const actorLabel = entry.actor === 'husband' ? 'স্বামী' : (entry.actor === 'wife' ? 'স্ত্রী' : 'সিস্টেম');
-                return '<div class="p-3.5 rounded-2xl theme-sub flex items-start justify-between gap-3">'
-                    + '<div class="space-y-1 min-w-0">'
-                    + '<div class="flex flex-wrap items-center gap-2">'
-                    + '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ' + badgeCls + '">' + typeLabel + '</span>'
-                    + '<span class="text-xs font-bold">' + escapeHtml(entry.title) + '</span>'
-                    + '<span class="text-[10px] theme-muted">(' + actorLabel + ')</span>'
-                    + '</div>'
-                    + '<p class="text-xs theme-muted leading-relaxed">' + escapeHtml(entry.detail) + '</p>'
-                    + '</div>'
-                    + '<span class="text-[11px] theme-muted shrink-0 tabular-nums">' + formatTime(entry.timestamp) + '</span>'
-                    + '</div>';
-            }).join('');
-        }
-
-        // ================= RENDER ALL =================
-        function renderAll() {
-            renderProfilePhotos();
-            renderHusbandUI();
-            renderWifeUI();
-            renderTimeReport();
-            renderMessages();
-            updateSyncBadge();
-            safeRefreshIcons();
-        }
-
-        function renderHusbandUI() {
-            const active = appState.activeSession;
-            const statusDot = document.getElementById('husbandStatusDot');
-            const statusText = document.getElementById('husbandStatusText');
-            const title = document.getElementById('husbandActiveLocationTitle');
-            const subtext = document.getElementById('husbandActiveSubtext');
-            const manualBtn = document.getElementById('manualActionBtn');
-            const mapsLink = document.getElementById('husbandMapsLink');
-            document.getElementById('consentToggle').checked = appState.consentEnabled;
-
-            if (active) {
-                statusDot.className = 'w-2.5 h-2.5 rounded-full bg-pink-400 animate-pulse';
-                statusText.textContent = 'সক্রিয় চেক-ইন (' + formatTime(active.checkInTime) + ' থেকে)';
-                title.textContent = active.place;
-                subtext.textContent = 'পদ্ধতি: ' + active.method + ' • স্থানাঙ্ক: ' + active.coords;
-                mapsLink.href = getMapsUrl(active.lat, active.lng, active.coords);
-                manualBtn.className = 'w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-red-600 to-pink-600 hover:from-red-700 hover:to-pink-700 text-white font-bold text-sm sm:text-base shadow-lg transition flex items-center justify-center gap-2';
-                manualBtn.innerHTML = '<i data-lucide="log-out" class="w-5 h-5"></i><span>ম্যানুয়াল চেক-আউট করুন</span>';
-            } else {
-                statusDot.className = 'w-2.5 h-2.5 rounded-full bg-yellow-400';
-                statusText.textContent = 'চেক-আউট অবস্থায় আছেন';
-                title.textContent = 'নতুন স্থানে চেক-ইন করুন';
-                subtext.textContent = 'নিচ থেকে স্থান ও ছবি নির্বাচন করে চেক-ইন সম্পন্ন করুন।';
-                mapsLink.href = getMapsUrl(23.7330, 90.4172, '');
-                manualBtn.className = 'w-full py-3.5 px-4 rounded-2xl glow-btn-pink font-bold text-sm sm:text-base transition flex items-center justify-center gap-2';
-                manualBtn.innerHTML = '<i data-lucide="log-in" class="w-5 h-5"></i><span>ম্যানুয়াল চেক-ইন করুন</span>';
-            }
-        }
-
-        function renderWifeUI() {
-            const active = appState.activeSession;
-            const liveBadge = document.getElementById('wifeLiveBadge');
-            const placeEl = document.getElementById('wifeCurrentPlace');
-            const metaEl = document.getElementById('wifeCurrentMeta');
-            const photoEl = document.getElementById('wifeCurrentPhoto');
-            const methodEl = document.getElementById('wifeCurrentMethod');
-            const coordsEl = document.getElementById('wifeCurrentCoords');
-            const mapsLink = document.getElementById('wifeMapsLink');
-            const mapPreviewLink = document.getElementById('mapPreviewLink');
-            const mapLabel = document.getElementById('mapPinLabel');
-            const mapCoords = document.getElementById('mapCoordsBadge');
-
-            if (active) {
-                const url = getMapsUrl(active.lat, active.lng, active.coords);
-                liveBadge.innerHTML = '<span class="relative flex h-2.5 w-2.5"><span class="pulse-ring absolute inline-flex h-full w-full rounded-full"></span><span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-pink-400"></span></span>লাইভ অবস্থান';
-                placeEl.textContent = active.place;
-                metaEl.textContent = 'ঢোকার সময়: ' + formatTime(active.checkInTime);
-                photoEl.src = active.photo || 'https://placehold.co/160x160/141418/facc15?text=Live';
-                methodEl.textContent = 'পদ্ধতি: ' + active.method;
-                coordsEl.textContent = 'স্থানাঙ্ক: ' + active.coords;
-                mapsLink.href = url;
-                mapPreviewLink.href = url;
-                mapLabel.textContent = active.place;
-                mapCoords.textContent = active.coords;
-            } else {
-                const last = appState.logs[0];
-                const url = last ? getMapsUrl(last.lat, last.lng, last.coords) : getMapsUrl(23.7330, 90.4172, '');
-                liveBadge.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-zinc-400"></span>অফলাইন / চেক-আউট';
-                placeEl.textContent = 'বর্তমানে কোনো সক্রিয় চেক-ইন নেই';
-                metaEl.textContent = last ? 'সর্বশেষ ছিলেন: ' + last.place : 'কোনো তথ্য নেই';
-                photoEl.src = (last && last.photo) ? last.photo : 'https://placehold.co/160x160/141418/facc15?text=No+Photo';
-                methodEl.textContent = 'পদ্ধতি: --';
-                coordsEl.textContent = 'স্থানাঙ্ক: --';
-                mapsLink.href = url;
-                mapPreviewLink.href = url;
-                mapLabel.textContent = last ? last.place : 'ঢাকা';
-                mapCoords.textContent = last ? last.coords : '23.7330° N, 90.4172° E';
-            }
-
-            const totalMs = appState.logs.reduce(function(sum, l) { return sum + (l.durationMs || 0); }, 0)
-                + (active ? Math.max(0, Date.now() - active.checkInTime) : 0);
-            document.getElementById('statTotalDuration').textContent = formatDurationBangla(totalMs);
-            document.getElementById('statTotalVisits').textContent = (appState.logs.length + (active ? 1 : 0)) + ' টি স্থান';
-            document.getElementById('statLastUpdate').textContent = appState.github.lastSync || '--:--';
-
-            const container = document.getElementById('timelineContainer');
-            if (!appState.logs.length) {
-                container.innerHTML = '<div class="text-center py-8 theme-muted text-sm">এখনো কোনো চেক-ইন ইতিহাস নেই।</div>';
-                return;
-            }
-            container.innerHTML = appState.logs.map(function(item) {
-                const mapUrl = getMapsUrl(item.lat, item.lng, item.coords);
-                const photo = item.photo || 'https://placehold.co/120x120/141418/facc15?text=No+Photo';
-                const badgeCls = item.method === 'ফিঙ্গারপ্রিন্ট'
-                    ? 'bg-pink-500/15 text-pink-500'
-                    : 'bg-yellow-400/20 text-yellow-500';
-                return '<div class="flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-2xl theme-sub hover:border-pink-500 transition">'
-                    + '<img src="' + photo + '" onclick="openImageModal(\'' + photo + '\', \'' + escapeHtml(item.place) + '\')" alt="' + escapeHtml(item.place) + '" class="w-full sm:w-20 h-32 sm:h-20 rounded-xl object-cover cursor-pointer hover:opacity-90 transition shrink-0 border border-pink-500/30">'
-                    + '<div class="flex-1 min-w-0">'
-                    + '<div class="flex flex-wrap items-center gap-2">'
-                    + '<h4 class="font-bold text-base">' + escapeHtml(item.place) + '</h4>'
-                    + '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full ' + badgeCls + '">' + escapeHtml(item.method) + '</span>'
-                    + '</div>'
-                    + '<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs theme-muted mt-1.5">'
-                    + '<span>ঢোকার সময়: <strong>' + formatTime(item.checkInTime) + '</strong></span>'
-                    + '<span>বের হওয়ার সময়: <strong>' + formatTime(item.checkOutTime) + '</strong></span>'
-                    + '</div>'
-                    + '<a href="' + mapUrl + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-bold text-pink-500 hover:underline mt-1">Google Maps এ দেখুন ↗</a>'
-                    + '</div>'
-                    + '<div class="sm:text-right shrink-0">'
-                    + '<div class="text-[11px] theme-muted font-medium">অবস্থানকাল</div>'
-                    + '<div class="text-sm font-bold text-yellow-500">' + formatDurationBangla(item.durationMs) + '</div>'
-                    + '</div></div>';
-            }).join('');
-        }
-
-        function startLiveTimer() {
-            if (timerInterval) clearInterval(timerInterval);
-            const tick = function() {
-                const active = appState.activeSession;
-                const val = active ? formatDurationHMS(Date.now() - active.checkInTime) : '00:00:00';
-                const hTimer = document.getElementById('husbandTimer');
-                const wTimer = document.getElementById('wifeLiveTimer');
-                if (hTimer) hTimer.textContent = val;
-                if (wTimer) wTimer.textContent = val;
-                checkAlarmConditions();
-            };
-            tick();
-            timerInterval = setInterval(tick, 1000);
-        }
-
-        // ================= GITHUB SYNC =================
-        function loadGithubForm() {
-            document.getElementById('ghRepo').value = appState.github.repo || '';
-            document.getElementById('ghBranch').value = appState.github.branch || 'main';
-            document.getElementById('ghFilePath').value = appState.github.filePath || 'data/checkins.json';
-            document.getElementById('ghToken').value = appState.github.token || '';
-            document.getElementById('ghAutoSync').checked = Boolean(appState.github.autoSync);
-            document.getElementById('credHusbandPass').value = appState.credentials.husband.pass;
-            document.getElementById('credWifePass').value = appState.credentials.wife.pass;
-            document.getElementById('lastSyncLabel').textContent = 'সর্বশেষ সিঙ্ক: ' + (appState.github.lastSync || 'কখনো না');
-        }
-
-        function saveGithubSettings(notify) {
-            appState.github.repo = document.getElementById('ghRepo').value.trim();
-            appState.github.branch = document.getElementById('ghBranch').value.trim() || 'main';
-            appState.github.filePath = document.getElementById('ghFilePath').value.trim() || 'data/checkins.json';
-            appState.github.token = document.getElementById('ghToken').value.trim();
-            appState.github.autoSync = document.getElementById('ghAutoSync').checked;
-            const hp = document.getElementById('credHusbandPass').value.trim();
-            const wp = document.getElementById('credWifePass').value.trim();
-            if (hp) appState.credentials.husband.pass = hp;
-            if (wp) appState.credentials.wife.pass = wp;
-            saveState(false);
-            updateSyncBadge();
-            if (notify) showToast('GitHub ও লগইন সেটিংস সংরক্ষিত হয়েছে!');
-        }
-
-        function updateSyncBadge() {
-            const el = document.getElementById('navSyncStatus');
-            if (!el) return;
-            el.innerHTML = appState.github.autoSync
-                ? '<span class="w-1.5 h-1.5 rounded-full bg-yellow-400 inline-block"></span> অটো-সিঙ্ক চালু'
-                : '<span class="w-1.5 h-1.5 rounded-full bg-zinc-400 inline-block"></span> ম্যানুয়াল সিঙ্ক';
-        }
-
-        async function syncToGitHub(silent) {
-            const repo = (appState.github.repo || '').trim();
-            const branch = (appState.github.branch || 'main').trim();
-            const path = (appState.github.filePath || 'data/checkins.json').trim();
-            const token = (appState.github.token || '').trim();
-            const nowStr = new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
-
-            if (!token) {
-                appState.github.lastSync = nowStr;
-                saveState(false);
-                const lbl = document.getElementById('lastSyncLabel');
-                if (lbl) lbl.textContent = 'সর্বশেষ সিঙ্ক (লোকাল): ' + nowStr;
-                if (!silent) showToast('PAT টোকেন না থাকায় লোকাল ব্যাকআপ আপডেট হয়েছে।', 'info');
-                return;
-            }
-
-            if (isSyncing) {
-                pendingSync = true;
-                return;
-            }
-
-            isSyncing = true;
-            const btn = document.getElementById('syncNowBtn');
-            if (btn && !silent) {
-                btn.disabled = true;
-                btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> সিঙ্ক হচ্ছে...';
-                safeRefreshIcons();
-            }
+      `).join('');
+    }
+
+    // --- ৪. টেক্সট মেসেজ পাঠানো ---
+    async function sendTextMessage() {
+      const input = document.getElementById('msgInput');
+      const text = input.value.trim();
+      if (!text) return;
+
+      input.value = '';
+      await db.from('messages').insert([{
+        sender: getUserName(),
+        text: text
+      }]);
+    }
+
+    // --- ৫. ছবি আপলোড (Sathi-Tracker-Media) ---
+    async function handleImageUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const statusEl = document.getElementById('uploadStatus');
+      statusEl.textContent = 'ছবি আপলোড হচ্ছে...';
+
+      try {
+        const ext = file.name.split('.').pop();
+        const fileName = `images/${Date.now()}_${Math.random().toString(36).substring(7)}.${ext}`;
+
+        const { error } = await db.storage.from(BUCKET_NAME).upload(fileName, file);
+        if (error) throw error;
+
+        const { data: urlData } = db.storage.from(BUCKET_NAME).getPublicUrl(fileName);
+
+        await db.from('messages').insert([{
+          sender: getUserName(),
+          image_url: urlData.publicUrl,
+          text: 'একটি ছবি পাঠিয়েছেন'
+        }]);
+
+        statusEl.textContent = 'ছবি পাঠানো হয়েছে!';
+        setTimeout(() => statusEl.textContent = '', 3000);
+      } catch (err) {
+        statusEl.textContent = 'ছবি আপলোড ব্যর্থ: ' + err.message;
+      }
+      event.target.value = '';
+    }
+
+    // --- ৬. ভয়েস মেসেজ রেকর্ড ও আপলোড ---
+    let mediaRecorder;
+    let audioChunks = [];
+    let isRecording = false;
+
+    async function toggleVoiceRecording() {
+      const voiceBtn = document.getElementById('voiceBtn');
+      const statusEl = document.getElementById('uploadStatus');
+
+      if (!isRecording) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          mediaRecorder = new MediaRecorder(stream);
+          audioChunks = [];
+
+          mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
+          mediaRecorder.onstop = async () => {
+            statusEl.textContent = 'ভয়েস আপলোড হচ্ছে...';
+            const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+            const fileName = `voices/${Date.now()}_${Math.random().toString(36).substring(7)}.webm`;
 
             try {
-                const apiUrl = 'https://api.github.com/repos/' + repo + '/contents/' + path;
-                const headers = {
-                    'Authorization': 'token ' + token,
-                    'Accept': 'application/vnd.github.v3+json',
-                    'Content-Type': 'application/json'
-                };
-                const payloadStr = JSON.stringify(appState, null, 2);
-                const encoded = btoa(unescape(encodeURIComponent(payloadStr)));
+              const { error } = await db.storage
+                .from(BUCKET_NAME)
+                .upload(fileName, audioBlob, { contentType: 'audio/webm' });
+              if (error) throw error;
 
-                let success = false;
-                let lastStatus = 0;
+              const { data: urlData } = db.storage.from(BUCKET_NAME).getPublicUrl(fileName);
 
-                for (let attempt = 0; attempt < 3; attempt++) {
-                    let sha = null;
-                    const getRes = await fetch(
-                        apiUrl + '?ref=' + encodeURIComponent(branch) + '&t=' + Date.now(),
-                        { headers: { 'Authorization': headers.Authorization, 'Accept': headers.Accept }, cache: 'no-store' }
-                    );
+              await db.from('messages').insert([{
+                sender: getUserName(),
+                voice_url: urlData.publicUrl,
+                text: 'একটি ভয়েস মেসেজ'
+              }]);
 
-                    if (getRes.ok) {
-                        const existing = await getRes.json();
-                        if (existing && existing.sha) sha = existing.sha;
-                    } else if (getRes.status === 401 || getRes.status === 403) {
-                        lastStatus = getRes.status;
-                        break;
-                    } else if (getRes.status !== 404) {
-                        lastStatus = getRes.status;
-                    }
-
-                    const bodyObj = {
-                        message: 'Sathi Track auto-sync ' + new Date().toISOString(),
-                        content: encoded,
-                        branch: branch
-                    };
-                    if (sha) bodyObj.sha = sha;
-
-                    const putRes = await fetch(apiUrl, {
-                        method: 'PUT',
-                        headers: headers,
-                        body: JSON.stringify(bodyObj)
-                    });
-
-                    lastStatus = putRes.status;
-                    if (putRes.ok) {
-                        success = true;
-                        break;
-                    }
-                    if (putRes.status === 409 && attempt < 2) {
-                        await new Promise(function(r) { setTimeout(r, 350); });
-                        continue;
-                    }
-                    break;
-                }
-
-                if (success) {
-                    appState.github.lastSync = nowStr;
-                    saveState(false);
-                    const lbl = document.getElementById('lastSyncLabel');
-                    if (lbl) lbl.textContent = 'সর্বশেষ GitHub সিঙ্ক: ' + nowStr;
-                    addActivityLog('sync', 'GitHub সিঙ্ক সফল', repo + ' (' + branch + ')', currentRole || 'system');
-                    if (!silent) showToast('GitHub (' + repo + ') এ সফলভাবে সেভ হয়েছে!');
-                } else if (!silent) {
-                    if (lastStatus === 401 || lastStatus === 403) {
-                        showToast('PAT টোকেন ভুল বা পারমিশন নেই (' + lastStatus + ')', 'error');
-                    } else if (lastStatus === 404) {
-                        showToast('রিপোজিটরি বা ফাইল পাওয়া যায়নি (404)', 'error');
-                    } else if (lastStatus === 409) {
-                        showToast('GitHub কনফ্লিক্ট (409)! আবার চেষ্টা করুন।', 'error');
-                    } else {
-                        showToast('GitHub সিঙ্ক ব্যর্থ (' + lastStatus + ')', 'error');
-                    }
-                }
+              statusEl.textContent = 'ভয়েস পাঠানো হয়েছে!';
+              setTimeout(() => statusEl.textContent = '', 3000);
             } catch (err) {
-                if (!silent) showToast('GitHub সিঙ্ক এরর! ইন্টারনেট বা টোকেন চেক করুন।', 'error');
-            } finally {
-                isSyncing = false;
-                if (btn && !silent) {
-                    btn.disabled = false;
-                    btn.innerHTML = '<i data-lucide="refresh-cw" class="w-4 h-4"></i> এখনই সিঙ্ক করুন';
-                    safeRefreshIcons();
-                }
-                if (pendingSync) {
-                    pendingSync = false;
-                    setTimeout(function() { syncToGitHub(true); }, 300);
-                }
+              statusEl.textContent = 'ভয়েস আপলোড ব্যর্থ: ' + err.message;
             }
+          };
+
+          mediaRecorder.start();
+          isRecording = true;
+          voiceBtn.classList.add('animate-pulse', 'bg-rose-500', 'text-white');
+          statusEl.textContent = 'রেকর্ডিং চলছে... (আবার ক্লিক করে থামান)';
+        } catch (err) {
+          alert('মাইক্রোফোন চালু করা যায়নি!');
         }
+      } else {
+        mediaRecorder.stop();
+        isRecording = false;
+        voiceBtn.classList.remove('animate-pulse', 'bg-rose-500', 'text-white');
+      }
+    }
 
-        async function pullFromGitHub() {
-            const repo = (appState.github.repo || '').trim();
-            const branch = (appState.github.branch || 'main').trim();
-            const path = (appState.github.filePath || 'data/checkins.json').trim();
-            const token = (appState.github.token || '').trim();
+    // --- ৭. মেসেজ লোড ও রিয়েল-টাইম আপডেট ---
+    function renderMessageHtml(msg) {
+      let media = '';
+      if (msg.image_url) {
+        media += `<img src="${msg.image_url}" class="rounded-lg max-w-[210px] mt-1 cursor-pointer border" onclick="window.open('${msg.image_url}', '_blank')" />`;
+      }
+      if (msg.voice_url) {
+        media += `<audio controls src="${msg.voice_url}" class="mt-1 h-8 w-48"></audio>`;
+      }
+      return `
+        <div class="p-2.5 bg-white rounded-xl border border-slate-200 text-xs shadow-sm">
+          <div class="font-bold text-teal-700">${msg.sender}</div>
+          <div class="text-slate-800 mt-0.5">${msg.text || ''}</div>
+          ${media}
+        </div>
+      `;
+    }
 
-            if (!token) {
-                showToast('GitHub থেকে ডেটা আনতে PAT টোকেন দিন।', 'error');
-                return;
-            }
+    async function loadMessages() {
+      const { data, error } = await db
+        .from('messages')
+        .select('*')
+        .order('created_at', { ascending: true })
+        .limit(30);
 
-            const btn = document.getElementById('pullGithubBtn');
-            if (btn) {
-                btn.disabled = true;
-                btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> লোড হচ্ছে...';
-                safeRefreshIcons();
-            }
+      const chatBox = document.getElementById('chatBox');
+      if (error) {
+        chatBox.innerHTML = `<p class="text-xs text-rose-500">মেসেজ লোড হয়নি: ${error.message}</p>`;
+        return;
+      }
+      if (!data || data.length === 0) {
+        chatBox.innerHTML = `<p class="text-xs text-slate-400">এখনো কোনো মেসেজ নেই।</p>`;
+        return;
+      }
 
-            try {
-                const apiUrl = 'https://api.github.com/repos/' + repo + '/contents/' + path + '?ref=' + encodeURIComponent(branch) + '&t=' + Date.now();
-                const res = await fetch(apiUrl, {
-                    headers: {
-                        'Authorization': 'token ' + token,
-                        'Accept': 'application/vnd.github.v3+json'
-                    },
-                    cache: 'no-store'
-                });
-                if (!res.ok) {
-                    if (res.status === 404) showToast('GitHub-এ ফাইল পাওয়া যায়নি (404)', 'error');
-                    else if (res.status === 401 || res.status === 403) showToast('টোকেন ভুল বা পারমিশন নেই (' + res.status + ')', 'error');
-                    else showToast('GitHub থেকে লোড ব্যর্থ (' + res.status + ')', 'error');
-                    return;
-                }
-                const data = await res.json();
-                const decoded = decodeURIComponent(escape(atob((data.content || '').replace(/\n/g, ''))));
-                const remoteState = JSON.parse(decoded);
-                if (remoteState && typeof remoteState === 'object') {
-                    remoteState.github = Object.assign({}, appState.github, remoteState.github || {}, {
-                        repo: repo,
-                        branch: branch,
-                        filePath: path,
-                        token: token,
-                        lastSync: new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })
-                    });
-                    appState = remoteState;
-                    saveState(false);
-                    renderAll();
-                    if (currentTab === 'activity') renderActivityLogs();
-                    showToast('GitHub থেকে সর্বশেষ ডেটা লোড হয়েছে!');
-                } else {
-                    showToast('GitHub ডেটা ফরম্যাট সঠিক নয়।', 'error');
-                }
-            } catch (err) {
-                showToast('GitHub থেকে ডেটা আনতে এরর হয়েছে।', 'error');
-            } finally {
-                if (btn) {
-                    btn.disabled = false;
-                    btn.innerHTML = '<i data-lucide="cloud-download" class="w-4 h-4"></i> ডেটা রিলোড (GitHub থেকে আনুন)';
-                    safeRefreshIcons();
-                }
-            }
-        }
+      chatBox.innerHTML = data.map(renderMessageHtml).join('');
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
 
-        function updateJsonPreview() {
-            const el = document.getElementById('jsonPreview');
-            if (!el) return;
-            const exportObj = {
-                repository: appState.github.repo,
-                branch: appState.github.branch,
-                updatedAt: new Date().toISOString(),
-                activeSession: appState.activeSession ? {
-                    place: appState.activeSession.place,
-                    coords: appState.activeSession.coords,
-                    checkInTime: new Date(appState.activeSession.checkInTime).toISOString(),
-                    method: appState.activeSession.method
-                } : null,
-                historyCount: appState.logs.length,
-                messagesCount: appState.messages.length,
-                activityLogsCount: appState.activityLogs.length
-            };
-            el.textContent = JSON.stringify(exportObj, null, 2);
-        }
+    // শুরুতে ডেটা লোড করা
+    loadCheckins();
+    loadMessages();
 
-        function downloadJSON() {
-            try {
-                const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(appState, null, 2));
-                const a = document.createElement('a');
-                a.setAttribute('href', dataStr);
-                a.setAttribute('download', 'sathi-track-backup-' + new Date().toISOString().slice(0, 10) + '.json');
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                showToast('JSON ডেটাবেস ডাউনলোড হয়েছে!');
-            } catch (e) {
-                showToast('ডাউনলোড ব্যর্থ হয়েছে।', 'error');
-            }
-        }
-
-        // ================= IMAGE MODAL =================
-        function openImageModal(src, caption) {
-            if (!src) return;
-            document.getElementById('modalImage').src = src;
-            document.getElementById('modalCaption').textContent = caption || '';
-            document.getElementById('imageModal').classList.remove('hidden');
-        }
-
-        function closeImageModal() {
-            document.getElementById('imageModal').classList.add('hidden');
-        }
-
-        // Cross-tab live sync
-        window.addEventListener('storage', function(e) {
-            if (e.key === STORAGE_KEY && e.newValue) {
-                try {
-                    const prevEventId = appState.lastEvent ? appState.lastEvent.id : null;
-                    appState = loadState();
-                    renderAll();
-                    if (currentTab === 'activity') renderActivityLogs();
-                    if (appState.lastEvent && appState.lastEvent.id !== prevEventId && currentRole === 'wife') {
-                        const evtTitle = appState.lastEvent.type === 'checkin' ? 'নতুন চেক-ইন' : 'চেক-আউট সম্পন্ন';
-                        const evtBody = (appState.lastEvent.place || '') + ' • পদ্ধতি: ' + (appState.lastEvent.method || '--');
-                        triggerAllNotifications(evtTitle, evtBody, false, appState.lastEvent);
-                    }
-                } catch (err) {}
-            }
-        });
-
-        // Boot
-        document.addEventListener('DOMContentLoaded', function() {
-            themeMode = loadThemeMode();
-            applyTheme();
-            renderProfilePhotos();
-            updatePushPermissionButton();
-            setInterval(function() {
-                if (themeMode === 'auto') applyTheme();
-            }, 60000);
-            safeRefreshIcons();
-        });
-    </script>
+    // রিয়েল-টাইম লাইভ আপডেট চালু রাখা
+    db.channel('sathi-track-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'checkins' }, () => loadCheckins())
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, () => loadMessages())
+      .subscribe();
+  </script>
 </body>
 </html>
